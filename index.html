@@ -6,7 +6,7 @@
     <title>Jewellery Manager Pro</title>
     <meta name="description" content="Production jewellery ERP — inventory, billing, karigar, CRM, AI, multi-role security." />
     <meta name="application-name" content="Jewellery Manager Pro" />
-    <meta name="app-version" content="4.0.0-production" />
+    <meta name="app-version" content="4.1.0-polish" />
     <link rel="manifest" id="jpManifestLink" href="#">
     <meta name="theme-color" content="#2563eb">
     <meta name="mobile-web-app-capable" content="yes">
@@ -4695,6 +4695,51 @@ body.split-on .tabs { opacity: 1 !important; pointer-events: auto !important; }
 }
 </style>
 
+
+<style id="finalPolishCss">
+/* Final polish — easy use */
+.tab[data-tab="expenses"] {
+  background: rgba(255,59,48,0.1) !important;
+  color: var(--text) !important;
+  font-weight: 800 !important;
+}
+.tab[data-tab="expenses"].active {
+  background: linear-gradient(135deg, #ff3b30, #ff9500) !important;
+  color: #fff !important;
+}
+.tab[data-tab="studio"] {
+  background: rgba(201,162,39,0.12) !important;
+  font-weight: 800 !important;
+}
+.tab[data-tab="studio"].active {
+  background: linear-gradient(135deg, #c9a227, #af52de) !important;
+  color: #fff !important;
+}
+#expenses.card {
+  border-top: 4px solid #ff3b30 !important;
+}
+#univPersonLedgerFull {
+  border: 1px solid rgba(0,113,227,0.15);
+  background: linear-gradient(160deg, rgba(0,113,227,0.05), var(--border-soft)) !important;
+}
+#expenses .section-head button {
+  font-weight: 800 !important;
+  box-shadow: 0 4px 14px rgba(255,59,48,0.25) !important;
+}
+/* sticky primary tabs hint on mobile */
+@media (max-width: 700px) {
+  .tabs {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    background: var(--bg) !important;
+    padding: 6px 4px !important;
+  }
+}
+</style>
+
 </head>
 <body>
     <div class="wrap">
@@ -4722,6 +4767,7 @@ body.split-on .tabs { opacity: 1 !important; pointer-events: auto !important; }
                 <button class="icon-btn" onclick="closeMobileDrawer()" aria-label="Close menu" style="margin-left:auto;">✕</button>
             </div>
             <div class="mobile-drawer-links">
+                <div class="mobile-drawer-link" data-tab="expenses" onclick="openExpensesTab()"><span class="tab-icon">💸</span> Expenses</div>
                 <div class="mobile-drawer-link active" data-tab="dashboard" onclick="mobileDrawerNav('dashboard')"><span class="tab-icon">📊</span> Dashboard</div>
                 <div class="mobile-drawer-link" data-tab="products" onclick="mobileDrawerNav('products')"><span class="tab-icon">💍</span> Products</div>
                 <div class="mobile-drawer-link" data-tab="builder" onclick="mobileDrawerNav('builder')"><span class="tab-icon">🛠</span> Builder</div>
@@ -4737,7 +4783,7 @@ body.split-on .tabs { opacity: 1 !important; pointer-events: auto !important; }
                 <div class="mobile-drawer-link" data-tab="tools" onclick="mobileDrawerNav('tools')"><span class="tab-icon">🧰</span> Tools</div>
                 <div class="mobile-drawer-link" data-tab="hrm" onclick="mobileDrawerNav('hrm')"><span class="tab-icon">👥</span> HRM</div>
                 <div class="mobile-drawer-link" data-tab="accounts" onclick="mobileDrawerNav('accounts')"><span class="tab-icon">📒</span> Accounts</div>
-                <div class="mobile-drawer-link" data-tab="expenses" onclick="mobileDrawerNav('expenses')"><span class="tab-icon">💸</span> Expenses</div>
+                
                 <div class="mobile-drawer-link" data-tab="team" onclick="mobileDrawerNav('team')"><span class="tab-icon">🏢</span> Team</div>
                 <div class="mobile-drawer-link" data-tab="crm" onclick="mobileDrawerNav('crm')"><span class="tab-icon">🤝</span> CRM</div>
                 <div class="mobile-drawer-link" data-tab="ops" onclick="mobileDrawerNav('ops')"><span class="tab-icon">🔁</span> Ops</div>
@@ -4758,16 +4804,16 @@ body.split-on .tabs { opacity: 1 !important; pointer-events: auto !important; }
             <div class="tab" data-tab="itemslist"><span class="tab-icon">📋</span> Inventory</div>
             <div class="tab" data-tab="inventory"><span class="tab-icon">🏭</span> Supplier</div>
             <div class="tab" data-tab="billing"><span class="tab-icon">💳</span> Billing</div>
+            <div class="tab" data-tab="expenses" onclick="openExpensesTab()"><span class="tab-icon">💸</span> Expenses</div>
+            <div class="tab" data-tab="studio"><span class="tab-icon">🔧</span> Karigar</div>
             <div class="tab" data-tab="ledger"><span class="tab-icon">📒</span> Ledger</div>
             <div class="tab" data-tab="categories"><span class="tab-icon">🏷️</span> Categories</div>
-            <div class="tab" data-tab="settings"><span class="tab-icon">⚙</span> Settings</div>
+            <div class="tab" data-tab="hrm"><span class="tab-icon">👥</span> HRM</div>
+            <div class="tab" data-tab="accounts"><span class="tab-icon">💰</span> Accounts</div>
             <div class="tab" data-tab="reports"><span class="tab-icon">📈</span> Reports</div>
             <div class="tab" data-tab="tasks"><span class="tab-icon">✅</span> Tasks</div>
             <div class="tab" data-tab="tools"><span class="tab-icon">🧰</span> Tools</div>
-            <div class="tab" data-tab="studio"><span class="tab-icon">🔧</span> Karigar</div>
-            <div class="tab" data-tab="hrm"><span class="tab-icon">👥</span> HRM</div>
-            <div class="tab" data-tab="accounts"><span class="tab-icon">📒</span> Accounts</div>
-            <div class="tab" data-tab="expenses"><span class="tab-icon">💸</span> Expenses</div>
+            <div class="tab" data-tab="settings"><span class="tab-icon">⚙</span> Settings</div>
             <div class="tab" data-tab="team"><span class="tab-icon">🏢</span> Team</div>
             <div class="tab" data-tab="crm"><span class="tab-icon">🤝</span> CRM</div>
             <div class="tab" data-tab="ops"><span class="tab-icon">🔁</span> Ops</div>
@@ -6043,8 +6089,8 @@ body.split-on .tabs { opacity: 1 !important; pointer-events: auto !important; }
                 <section id="expenses" class="card" style="display:none">
                     <div class="section-head">
                         <div>
-                            <div class="section-title">💸 Daily Expenses</div>
-                            <div class="note">খরচ এন্ট্রি · বিল ফটো · এডিট/ডিলিট · মোট হিসাব Accounts-এও</div>
+                            <div class="section-title">💸 Expenses</div>
+                            <div class="note">দ্রুত খরচ · Paid by / Paid to · বিল ফটো · Universal Ledger নিচে</div>
                         </div>
                         <button type="button" onclick="startNewExpense()">+ New Expense</button>
                     </div>
@@ -6119,8 +6165,8 @@ body.split-on .tabs { opacity: 1 !important; pointer-events: auto !important; }
                         </div>
                     </div>
                     <hr>
-                    <div class="section-title" style="font-size:14px">👤 Universal Person Ledger — কে দিয়েছে / কাকে দেওয়া</div>
-                    <div class="note" style="margin-bottom:8px">নাম সিলেক্ট করলে Expense · Supplier · Employee · Karigar সব সেকশনের হিসাব একসাথে</div>
+                    <div class="section-title" style="font-size:15px">👤 Universal Person Ledger</div>
+                    <div class="note" style="margin-bottom:8px">নাম বাছুন → কে দিয়েছে (−) / কাকে পেয়েছে (+) · Expense · Supplier · Employee · Karigar</div>
                     <div class="toolbar" style="flex-wrap:wrap;gap:8px;margin-bottom:10px">
                         <select id="univPersonSelect" onchange="renderUniversalPersonLedger()" style="min-width:180px">
                             <option value="">— Select name —</option>
@@ -14279,12 +14325,7 @@ function saveV3Data() {
             }
 
             window.renderKarigarStudio = renderKarigarStudio;
-            window.openKarigarStudio = function() {
-                document.querySelectorAll('.tab').forEach(function(tab) { tab.classList.toggle('active', tab.dataset.tab === 'studio'); });
-                document.querySelectorAll('.mobile-drawer-link').forEach(function(link) { link.classList.toggle('active', link.dataset.tab === 'studio'); });
-                document.querySelectorAll('section.card').forEach(function(section) { section.style.display = 'none'; });
-                $('studio').style.display = 'block'; renderKarigarStudio();
-            };
+            window.openKarigarStudio = function(){ /* superseded-openKarigarStudio */ };
             window.openV3Studio = window.openKarigarStudio;
             Array.from(document.querySelectorAll('.tab[data-tab="studio"], .mobile-drawer-link[data-tab="studio"]')).forEach(function(node) { node.innerHTML = '<span class="tab-icon">🔧</span> Karigar'; node.onclick = function() { openKarigarStudio(); if (node.classList.contains('mobile-drawer-link')) closeMobileDrawer(); }; });
             buildKarigarWorkspace();
@@ -14443,7 +14484,7 @@ function saveV3Data() {
             var studio = $('studio');
             studio.innerHTML = '<div class="section-head"><div><div class="section-title">Karigar Work & Full Ledger</div><div class="note">কাজ, কারিগরের কাছে থাকা inventory, bill, purchase ও payment এক জায়গায়।</div></div><div class="code-chip">Karigar Ledger</div></div><div class="v3-summary" id="karigarV2Summary"></div><div class="v3-grid"><div class="v3-panel"><div class="v3-kicker">Karigar register</div><h3>New karigar</h3><div class="v3-form-grid"><label>Name<input id="karigarV2Name" placeholder="Karigar name"></label><label>Phone<input id="karigarV2Phone" placeholder="Phone"></label><label style="grid-column:1/-1">Specialty<input id="karigarV2Specialty" placeholder="Polish, casting, setting, repair..."></label></div><button style="margin-top:12px" onclick="saveKarigarV2()">Add karigar</button><button style="margin-top:12px;margin-left:8px;" class="ghost" onclick="openKarigarListModal()">📋 Karigar List</button></div><div class="v3-panel"><div class="v3-kicker">Monthly account</div><h3>One month work summary</h3><label style="display:block;font-size:11px;color:var(--muted);font-weight:700">Month<input id="karigarV2Month" type="month" onchange="renderKarigarV2()" style="width:100%;margin-top:4px"></label><div id="karigarV2Monthly" style="margin-top:12px"></div></div></div><div class="v3-panel" style="margin-top:16px"><div class="v3-kicker">Karigar full ledger</div><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:end"><label style="flex:1;min-width:200px;font-size:11px;color:var(--muted);font-weight:700">Karigar<select id="karigarLedgerPerson" onchange="renderKarigarLedgerV2()" style="width:100%;margin-top:4px"></select></label><button class="ghost" onclick="renderKarigarLedgerV2()">Open ledger</button></div><div id="karigarFullLedger" style="margin-top:12px"></div></div><div class="v3-grid"><div class="v3-panel"><div class="v3-kicker">New job work</div><h3>Give work to karigar</h3><div class="v3-form-grid"><label>Karigar<select id="karigarV2JobPerson"></select></label><label>Expected delivery<input id="karigarV2Due" type="date"></label><label style="grid-column:1/-1">Work details<textarea id="karigarV2Work" placeholder="কি কাজ দেওয়া হলো"></textarea></label><label>Karigar work bill<input id="karigarV2Charge" type="number" min="0" step="0.01" placeholder="Total labor bill"></label><label>Payment now<input id="karigarV2Paid" type="number" min="0" step="0.01" placeholder="Paid now"></label><label>Paid by (কে পেমেন্ট)<select id="karigarV2PaidBy"><option value="">— Select —</option></select></label><label style="grid-column:1/-1">Notes<textarea id="karigarV2Notes" placeholder="Design, size, instruction..."></textarea></label></div><div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--border)"><div class="v3-kicker">Issue inventory</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><select id="karigarV2Item" style="flex:1;min-width:190px"></select><input id="karigarV2Qty" type="number" min="0.001" step="0.001" value="1" style="width:100px"><button class="ghost" onclick="addKarigarV2Issue()">Add item</button></div><div id="karigarV2IssueQueue"></div></div><button style="margin-top:14px" onclick="createKarigarJobV2()">Create job work</button></div><div class="v3-panel"><div class="v3-kicker">All jobs</div><h3>Running and completed work</h3><div id="karigarV2Jobs"></div></div></div>';
             $('karigarV2Month').value = new Date().toISOString().slice(0, 7);
-            window.openKarigarStudio = function() { document.querySelectorAll('.tab').forEach(function(tab) { tab.classList.toggle('active', tab.dataset.tab === 'studio'); }); document.querySelectorAll('.mobile-drawer-link').forEach(function(link) { link.classList.toggle('active', link.dataset.tab === 'studio'); }); document.querySelectorAll('section.card').forEach(function(section) { section.style.display = 'none'; }); studio.style.display = 'block'; refresh(); };
+            window.openKarigarStudio = function(){ /* superseded-openKarigarStudio */ };
             window.openV3Studio = window.openKarigarStudio;
             Array.from(document.querySelectorAll('.tab[data-tab="studio"], .mobile-drawer-link[data-tab="studio"]')).forEach(function(node) { node.onclick = function() { openKarigarStudio(); if (node.classList.contains('mobile-drawer-link')) closeMobileDrawer(); }; });
             refresh();
@@ -19614,6 +19655,7 @@ Flow in app:
 
   // ---------- 3) TAB MERGE — group related tabs ----------
   var TAB_GROUPS = [
+    { id: 'expenses', label: '💸 Expenses', tabs: ['expenses'] },
     { id: 'core', label: '🏠 Home', tabs: ['dashboard'] },
     { id: 'catalog', label: '💍 Catalog', tabs: ['products', 'builder', 'categories'] },
     { id: 'stock', label: '📦 Stock', tabs: ['itemdb', 'itemslist', 'inventory', 'billimport'] },
@@ -19751,6 +19793,20 @@ Flow in app:
 
     links.innerHTML = '';
     links.dataset.grouped = '1';
+
+    try {
+      var expLink = map['expenses'];
+      if (expLink) {
+        expLink.style.display = 'flex';
+        expLink.style.visibility = 'visible';
+        expLink.style.fontWeight = '800';
+        expLink.style.background = 'linear-gradient(135deg,rgba(255,59,48,.15),rgba(255,149,0,.1))';
+        expLink.style.borderRadius = '12px';
+        expLink.style.marginBottom = '8px';
+        links.insertBefore(expLink, links.firstChild);
+        delete map['expenses'];
+      }
+    } catch (e) {}
 
     TAB_GROUPS.forEach(function(g) {
       var available = g.tabs.filter(function(id) { return !!map[id]; });
@@ -25600,124 +25656,7 @@ body.split-on #splitWorkspace { display: grid; }
     return by || to;
   }
 
-  window.renderUniversalPersonLedger = function() {
-    fillUnivPersonSelect();
-    var name = ($('univPersonSelect') && $('univPersonSelect').value) || '';
-    var role = ($('univPersonRole') && $('univPersonRole').value) || 'both';
-    // Also sync from expense filters if set
-    var expBy = ($('expFilterPaidBy') && $('expFilterPaidBy').value) || '';
-    var expTo = ($('expFilterPayee') && $('expFilterPayee').value) || '';
-    if (!name && (expBy || expTo)) {
-      name = expBy || expTo;
-      if ($('univPersonSelect')) $('univPersonSelect').value = name;
-      if (expBy && !expTo) role = 'paidBy';
-      else if (expTo && !expBy) role = 'payee';
-      if ($('univPersonRole')) $('univPersonRole').value = role;
-    }
-
-    var host = $('univPersonLedgerFull');
-    var mini = $('univPersonLedger');
-    if (!name) {
-      if (host) host.innerHTML = '<div class="note">নাম সিলেক্ট করুন — সব সেকশনের পেমেন্ট হিসাব দেখাবে</div>';
-      if (mini) mini.style.display = 'none';
-      return;
-    }
-
-    var rows = allPaymentRows().filter(function(r) { return matchPerson(r, name, role); })
-      .sort(function(a, b) { return String(b.date).localeCompare(String(a.date)); });
-
-    // Section totals
-    var sec = { Expense: 0, Supplier: 0, Employee: 0, Karigar: 0 };
-    var asBy = 0, asTo = 0, total = 0;
-    rows.forEach(function(r) {
-      var a = Number(r.amount || 0);
-      total += a;
-      if (sec[r.section] != null) sec[r.section] += a;
-      else sec[r.section] = a;
-      if (r.paidBy === name) asBy += a;
-      if (r.payee === name) asTo += a;
-    });
-
-    // Paid by = দিয়েছে (−) ; Paid to = পেয়েছে (+)
-    var spentBy = asBy;
-    var receivedTo = asTo;
-    var netAmt = receivedTo - spentBy;
-    function cardsHtml() {
-      return '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin-bottom:12px">' +
-        '<div style="background:rgba(255,59,48,0.12);border-radius:12px;padding:10px;text-align:center"><div style="font-weight:800;font-size:15px;color:var(--danger)">− ' + money(spentBy) + '</div><div class="muted" style="font-size:11px">মোট দিয়েছে (Paid by)</div></div>' +
-        '<div style="background:rgba(52,199,89,0.12);border-radius:12px;padding:10px;text-align:center"><div style="font-weight:800;font-size:15px;color:var(--success)">+ ' + money(receivedTo) + '</div><div class="muted" style="font-size:11px">মোট পেয়েছে (Paid to)</div></div>' +
-        '<div style="background:var(--card-solid);border-radius:12px;padding:10px;text-align:center;border:1px solid var(--border-soft)"><div style="font-weight:800;font-size:15px;color:' + (netAmt >= 0 ? 'var(--success)' : 'var(--danger)') + '">' + (netAmt >= 0 ? '+ ' : '− ') + money(Math.abs(netAmt)) + '</div><div class="muted" style="font-size:11px">Net (+/−)</div></div>' +
-        '<div style="background:var(--card-solid);border-radius:12px;padding:10px;text-align:center"><div style="font-weight:800;font-size:15px;color:var(--accent)">' + money(total) + '</div><div class="muted" style="font-size:11px">সব এন্ট্রি যোগ</div></div>' +
-        '<div style="background:var(--card-solid);border-radius:12px;padding:10px;text-align:center"><div style="font-weight:800;font-size:15px">' + money(sec.Expense || 0) + '</div><div class="muted" style="font-size:11px">💸 Expense</div></div>' +
-        '<div style="background:var(--card-solid);border-radius:12px;padding:10px;text-align:center"><div style="font-weight:800;font-size:15px">' + money(sec.Supplier || 0) + '</div><div class="muted" style="font-size:11px">🏭 Supplier</div></div>' +
-        '<div style="background:var(--card-solid);border-radius:12px;padding:10px;text-align:center"><div style="font-weight:800;font-size:15px">' + money(sec.Employee || 0) + '</div><div class="muted" style="font-size:11px">👥 Employee</div></div>' +
-        '<div style="background:var(--card-solid);border-radius:12px;padding:10px;text-align:center"><div style="font-weight:800;font-size:15px">' + money(sec.Karigar || 0) + '</div><div class="muted" style="font-size:11px">🔨 Karigar</div></div>' +
-        '</div>';
-    }
-
-    var tableRows = rows.length ? rows.map(function(r) {
-      var roleTag = [];
-      if (r.paidBy === name) roleTag.push('by');
-      if (r.payee === name) roleTag.push('to');
-      return '<tr>' +
-        '<td>' + escapeHtml(r.date) + '</td>' +
-        '<td><span class="code-chip" style="font-size:11px">' + escapeHtml(r.section) + '</span></td>' +
-        '<td>' + escapeHtml(r.note) + '</td>' +
-        '<td>' + escapeHtml(r.paidBy || '—') + '</td>' +
-        '<td>' + escapeHtml(r.payee || '—') + '</td>' +
-        '<td class="num" style="font-weight:700">' + money(r.amount) + '</td>' +
-        '<td>' + (r.photo ? '<button type="button" class="ghost small" onclick="openPaymentBillPhoto && openPaymentBillPhoto(this.dataset.p,\'Bill\')" data-p="">📷</button>'.replace('data-p=""', '') : '—') + '</td>' +
-        '</tr>';
-    }).join('') : '<tr><td colspan="7" class="note" style="text-align:center">এই নামে কোনো পেমেন্ট নেই</td></tr>';
-
-    // Photo buttons need careful data binding — rebuild with index
-    tableRows = rows.length ? rows.map(function(r, i) {
-      var photoCell = r.photo
-        ? '<button type="button" class="ghost small univ-photo-btn" data-i="' + i + '">📷</button>'
-        : '—';
-      return '<tr>' +
-        '<td>' + escapeHtml(r.date) + '</td>' +
-        '<td><span class="code-chip" style="font-size:11px">' + escapeHtml(r.section) + '</span></td>' +
-        '<td>' + escapeHtml(r.note) + '</td>' +
-        '<td>' + escapeHtml(r.paidBy || '—') + '</td>' +
-        '<td>' + escapeHtml(r.payee || '—') + '</td>' +
-        '<td class="num" style="font-weight:700">' + money(r.amount) + '</td>' +
-        '<td>' + photoCell + '</td>' +
-        '</tr>';
-    }).join('') : '<tr><td colspan="7" class="note" style="text-align:center">এই নামে কোনো পেমেন্ট নেই</td></tr>';
-
-    var html =
-      '<div style="font-size:16px;font-weight:800;margin-bottom:10px">👤 ' + escapeHtml(name) + '</div>' +
-      cardsHtml() +
-      '<div class="table-scroll"><table><thead><tr>' +
-        '<th>Date</th><th>Section</th><th>Note</th><th>Paid by</th><th>Paid to</th><th>Amount</th><th>Photo</th>' +
-      '</tr></thead><tbody>' + tableRows + '</tbody></table></div>';
-
-    if (host) {
-      host.innerHTML = html;
-      host.querySelectorAll('.univ-photo-btn').forEach(function(btn) {
-        btn.onclick = function() {
-          var i = Number(btn.getAttribute('data-i'));
-          var r = rows[i];
-          if (r && r.photo && typeof openPaymentBillPhoto === 'function') {
-            openPaymentBillPhoto(r.photo, name + ' · ' + r.section);
-          }
-        };
-      });
-    }
-
-    // Mini panel above expense table when filter active
-    if (mini) {
-      if (expBy || expTo || name) {
-        mini.style.display = 'block';
-        mini.innerHTML =
-          '<div style="font-weight:800;margin-bottom:8px">👤 ' + escapeHtml(name) + ' — cross-section</div>' +
-          cardsHtml();
-      } else {
-        mini.style.display = 'none';
-      }
-    }
-  };
+  window.renderUniversalPersonLedger = function(){ /* superseded-renderUniversalPersonLedger */ };
 
   // Hook expense filter changes to refresh universal ledger
   var _rel = window.renderExpenseList;
@@ -25822,18 +25761,7 @@ body.split-on #splitWorkspace { display: grid; }
     }
   }
 
-  window.onExpNameSelect = function(which) {
-    var sel = which === 'paidBy' ? $('expPaidBy') : $('expPayee');
-    var custom = which === 'paidBy' ? $('expPaidByCustom') : $('expPayeeCustom');
-    if (!sel || !custom) return;
-    if (sel.value === '__custom__') {
-      custom.style.display = '';
-      custom.focus();
-    } else {
-      custom.style.display = 'none';
-      custom.value = '';
-    }
-  };
+  window.onExpNameSelect = function(){ /* superseded-onExpNameSelect */ };
 
   function readExpName(which) {
     var sel = which === 'paidBy' ? $('expPaidBy') : $('expPayee');
@@ -25877,154 +25805,7 @@ body.split-on #splitWorkspace { display: grid; }
 
   // ---------- Universal person ledger: spent / received +/- colors + all parties ----------
   var _upl = window.renderUniversalPersonLedger;
-  window.renderUniversalPersonLedger = function() {
-    // expand name list first
-    fillNameSelect($('univPersonSelect'), false);
-    if (typeof _upl === 'function') _upl.apply(this, arguments);
-
-    try {
-      var name = ($('univPersonSelect') && $('univPersonSelect').value) ||
-        ($('expFilterPaidBy') && $('expFilterPaidBy').value) ||
-        ($('expFilterPayee') && $('expFilterPayee').value) || '';
-      if (!name) return;
-      var role = ($('univPersonRole') && $('univPersonRole').value) || 'both';
-
-      // CORRECT:
-      //   Paid by  = এই নাম দিয়েছে → spent (−)
-      //   Paid to  = এই নাম পেয়েছে → received (+)
-      var spent = 0, received = 0;
-      var lines = [];
-
-      // Expenses
-      lj('jp_daily_expenses_v1', []).forEach(function(e) {
-        var a = Number(e.amount || 0);
-        if (!a) return;
-        if (String(e.paidBy || '').trim() === name) {
-          spent += a;
-          lines.push({ d: e.date, sec: 'Expense', a: -a, note: e.title || e.category });
-        }
-        if (String(e.payee || '').trim() === name) {
-          received += a;
-          lines.push({ d: e.date, sec: 'Expense', a: +a, note: e.title || e.category });
-        }
-      });
-      // Supplier ledger: supplierName = recipient (পেয়েছে); paidBy = দিয়েছে
-      var sled = (typeof supLedger !== 'undefined') ? supLedger : lj('jp_sup_ledger_v1', []);
-      sled.forEach(function(e) {
-        var a = Number(e.debit || e.amount || 0);
-        if (!(a > 0)) return;
-        if (String(e.paidBy || '').trim() === name) {
-          spent += a;
-          lines.push({ d: e.date, sec: 'Supplier', a: -a, note: e.notes || 'Payment' });
-        }
-        if (String(e.supplierName || '').trim() === name) {
-          received += a;
-          lines.push({ d: e.date, sec: 'Supplier', a: +a, note: e.notes || 'Payment' });
-        }
-      });
-      // Employee: empName = পেয়েছে; paidBy = দিয়েছে
-      var seenPay = {};
-      lj('jp_employee_payments_v1', []).concat(lj('jp_hrm_payments_v1', [])).forEach(function(p) {
-        if (!p || !p.id || seenPay[p.id]) return;
-        seenPay[p.id] = true;
-        var a = Math.abs(Number(p.amount || 0));
-        if (!a) return;
-        if (String(p.paidBy || '').trim() === name) {
-          spent += a;
-          lines.push({ d: p.date || p.at, sec: 'Employee', a: -a, note: p.type || 'salary' });
-        }
-        if (String(p.empName || p.employeeName || '').trim() === name) {
-          received += a;
-          lines.push({ d: p.date || p.at, sec: 'Employee', a: +a, note: p.type || 'salary' });
-        }
-      });
-      // Karigar: karigarName = পেয়েছে; payment.paidBy = দিয়েছে
-      try {
-        var jobs = (window.v3Data && window.v3Data.karigarJobs) || lj('jp_karigar_jobs_v3', []);
-        jobs.forEach(function(j) {
-          (j.payments || []).forEach(function(p) {
-            var a = Number(p.amount || 0);
-            if (!a) return;
-            if (String(p.paidBy || '').trim() === name) {
-              spent += a;
-              lines.push({ d: p.date, sec: 'Karigar', a: -a, note: p.notes || j.work });
-            }
-            if (String(j.karigarName || '').trim() === name) {
-              received += a;
-              lines.push({ d: p.date, sec: 'Karigar', a: +a, note: p.notes || j.work });
-            }
-          });
-        });
-      } catch (e) {}
-      // Customer paid us (shop received) — customer name on sale: shop perspective received
-      // For the CUSTOMER ledger of "পেয়েছে" they paid us so they দিয়েছে — skip double or:
-      // User asked: Paid to = received. Sales: customer is payer to shop, not "Paid to".
-      try {
-        if (typeof sales !== 'undefined') {
-          sales.forEach(function(s) {
-            if (s.customer && String(s.customer.name || '').trim() === name) {
-              var a = Number(s.paid || 0);
-              if (a > 0) {
-                spent += a; // customer gave money to shop
-                lines.push({ d: s.date, sec: 'Sale pay', a: -a, note: s.invoiceNo || 'Invoice paid' });
-              }
-            }
-          });
-        }
-      } catch (e) {}
-      try {
-        var cled = (typeof custLedger !== 'undefined') ? custLedger : lj('jp_cust_ledger_v1', []);
-        cled.forEach(function(e) {
-          if (String(e.customerName || '').trim() !== name) return;
-          var credit = Number(e.credit || 0);
-          if (credit > 0) {
-            spent += credit; // customer paid (দিয়েছে)
-            lines.push({ d: e.date, sec: 'Cust pay', a: -credit, note: e.notes || 'Payment to shop' });
-          }
-        });
-      } catch (e) {}
-
-      var net = received - spent;
-      var netColor = net >= 0 ? 'var(--success)' : 'var(--danger)';
-      var extra =
-        '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin:12px 0">' +
-        '<div style="background:rgba(255,59,48,0.12);border-radius:12px;padding:12px;text-align:center">' +
-          '<div style="font-weight:800;font-size:16px;color:var(--danger)">− ' + money(spent) + '</div>' +
-          '<div class="muted" style="font-size:11px">মোট খরচ / দিয়েছে</div></div>' +
-        '<div style="background:rgba(52,199,89,0.12);border-radius:12px;padding:12px;text-align:center">' +
-          '<div style="font-weight:800;font-size:16px;color:var(--success)">+ ' + money(received) + '</div>' +
-          '<div class="muted" style="font-size:11px">মোট পেয়েছে / ইন</div></div>' +
-        '<div style="background:var(--card-solid);border-radius:12px;padding:12px;text-align:center;border:1px solid var(--border-soft)">' +
-          '<div style="font-weight:800;font-size:16px;color:' + netColor + '">' +
-          (net >= 0 ? '+ ' : '− ') + money(Math.abs(net)) + '</div>' +
-          '<div class="muted" style="font-size:11px">Net (+/−)</div></div></div>';
-
-      var host = $('univPersonLedgerFull');
-      if (host) {
-        var title = host.querySelector('div');
-        if (title) {
-          // inject extra after first title
-          var box = document.createElement('div');
-          box.id = 'univNetBox';
-          box.innerHTML = extra;
-          var old = $('univNetBox');
-          if (old) old.remove();
-          host.insertBefore(box, host.children[1] || null);
-        } else {
-          host.insertAdjacentHTML('afterbegin', extra);
-        }
-      }
-      var mini = $('univPersonLedger');
-      if (mini && mini.style.display !== 'none') {
-        var m = document.createElement('div');
-        m.innerHTML = extra;
-        if (!mini.querySelector('#univNetBoxMini')) {
-          m.id = 'univNetBoxMini';
-          mini.appendChild(m);
-        }
-      }
-    } catch (e) { console.warn(e); }
-  };
+  window.renderUniversalPersonLedger = function(){ /* superseded-renderUniversalPersonLedger */ };
 
   // ---------- Product tags manage modal + profit% filter fix ----------
   window.openManageTagsModal = function() {
@@ -26585,25 +26366,7 @@ body.split-on #splitWorkspace { display: grid; }
   // Patch allPartyNames if exists
   window.allPartyNames = collectLiveNames;
 
-  window.renderPersonDirectory = function() {
-    var panel = $('personDirectoryPanel');
-    if (panel) panel.style.display = 'block';
-    var list = $('personDirectoryList');
-    if (!list) return;
-    var names = collectLiveNames();
-    // ensure dir stores known names for category feel
-    saveDir(names.concat(loadDir()));
-    names = collectLiveNames();
-    list.innerHTML = names.length ? names.map(function(n) {
-      var safe = n.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-      return '<div class="v3-queue-item" style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;margin-bottom:6px;background:var(--border-soft);border-radius:10px">' +
-        '<span style="font-weight:600">🏷 ' + escapeHtml(n) + '</span>' +
-        '<span style="display:flex;gap:4px">' +
-        '<button type="button" class="ghost small" onclick="renamePersonDirectoryName(\'' + safe + '\')">Rename</button>' +
-        '<button type="button" class="ghost small" style="color:var(--danger)" onclick="deletePersonDirectoryName(\'' + safe + '\')">Delete</button>' +
-        '</span></div>';
-    }).join('') : '<div class="note">কোনো নাম নেই — পেমেন্ট/এক্সপেন্স এন্ট্রি বা + Add name দিন</div>';
-  };
+  window.renderPersonDirectory = function(){ /* superseded-renderPersonDirectory */ };
 
   window.addPersonDirectoryName = function() {
     var inp = $('personDirNewName');
@@ -26863,27 +26626,12 @@ body.split-on #splitWorkspace { display: grid; }
   function $(id) { return document.getElementById(id); }
 
   // Polished custom-name reveal
-  window.onExpNameSelect = function(which) {
-    var sel = which === 'paidBy' ? $('expPaidBy') : $('expPayee');
-    var custom = which === 'paidBy' ? $('expPaidByCustom') : $('expPayeeCustom');
-    if (!sel || !custom) return;
-    if (sel.value === '__custom__') {
-      custom.style.display = 'block';
-      custom.focus();
-      custom.placeholder = which === 'paidBy' ? 'কে পেমেন্ট করেছে — নাম লিখুন' : 'কাকে দেওয়া হয়েছে — নাম লিখুন';
-    } else {
-      custom.style.display = 'none';
-      custom.value = '';
-    }
-  };
+  window.onExpNameSelect = function(){ /* superseded-onExpNameSelect */ };
 
   // Style option groups when filling selects
   var _fill = window.refreshAllNameDropdowns;
   if (typeof _fill === 'function' && !_fill._styled) {
-    window.refreshAllNameDropdowns = function() {
-      _fill.apply(this, arguments);
-      stylePartySelects();
-    };
+    window.refreshAllNameDropdowns = function(){ /* superseded-refreshAllNameDropdowns */ };
     window.refreshAllNameDropdowns._styled = true;
   }
 
@@ -28569,6 +28317,555 @@ body.split-on #splitWorkspace { display: grid; }
   }, 30000);
 
   console.log("full-data-firebase-karigar-aichat-ok");
+})();
+</script>
+
+
+<script>
+(function(){
+  function $(id){ return document.getElementById(id); }
+  function lj(k, f){
+    try { return JSON.parse(localStorage.getItem(k) || JSON.stringify(f)); } catch(e){ return f; }
+  }
+  function money(n){
+    n = Number(n || 0);
+    if (typeof formatCompact === "function") return "₹" + formatCompact(n);
+    return "₹" + Math.abs(n).toLocaleString("en-IN", { maximumFractionDigits: 2 });
+  }
+  function escapeHtml(s){
+    return String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;");
+  }
+  function norm(s){ return String(s || "").trim().toLowerCase(); }
+  function sameName(a, b){ return norm(a) && norm(a) === norm(b); }
+
+  function collectAllPaymentRows(){
+    var rows = [];
+
+    // Expenses
+    lj("jp_daily_expenses_v1", []).forEach(function(e){
+      var a = Number(e.amount || 0);
+      if (!a) return;
+      rows.push({
+        section: "Expense",
+        date: String(e.date || "").slice(0, 10),
+        amount: a,
+        paidBy: String(e.paidBy || "").trim(),
+        payee: String(e.payee || "").trim(),
+        note: e.title || e.category || "Expense",
+        photo: e.photo || ""
+      });
+    });
+
+    // Supplier ledger
+    var sled = [];
+    try {
+      if (typeof supLedger !== "undefined" && Array.isArray(supLedger)) sled = supLedger;
+      else sled = lj("jp_sup_ledger_v1", []);
+    } catch(e){ sled = lj("jp_sup_ledger_v1", []); }
+    sled.forEach(function(e){
+      var a = Number(e.debit || e.amount || 0);
+      if (!(a > 0)) return;
+      var supName = "";
+      try {
+        if (e.supplierName) supName = e.supplierName;
+        else if (e.supplierId && typeof suppliers !== "undefined") {
+          var s = suppliers.find(function(x){ return String(x.id) === String(e.supplierId); });
+          if (s) supName = s.name || "";
+        }
+      } catch(err){}
+      rows.push({
+        section: "Supplier",
+        date: String(e.date || "").slice(0, 10),
+        amount: a,
+        paidBy: String(e.paidBy || "").trim(),
+        payee: String(supName || "").trim(),
+        note: e.notes || e.note || "Supplier payment",
+        photo: e.photo || ""
+      });
+    });
+
+    // Purchase log payment entries
+    try {
+      var pur = (typeof purchases !== "undefined" && Array.isArray(purchases)) ? purchases : [];
+      pur.forEach(function(p){
+        if (!p.isPayment && !/^💰\s*Payment/i.test(String(p.item || ""))) return;
+        rows.push({
+          section: "Supplier",
+          date: String(p.date || "").slice(0, 10),
+          amount: Number(p.total || p.unitCost || 0),
+          paidBy: String(p.paidBy || "").trim(),
+          payee: String(p.supplier || "").trim(),
+          note: p.item || p.notes || "Payment",
+          photo: p.photo || ""
+        });
+      });
+    } catch(e){}
+
+    // Custom supplier payments
+    lj("jp_supplier_payments", []).forEach(function(p){
+      var a = Number(p.amount || 0);
+      if (!a) return;
+      rows.push({
+        section: "Supplier",
+        date: String(p.date || "").slice(0, 10),
+        amount: a,
+        paidBy: String(p.paidBy || "").trim(),
+        payee: String(p.supplierName || p.payee || p.name || "").trim(),
+        note: p.note || p.notes || "Supplier payment",
+        photo: p.photo || ""
+      });
+    });
+
+    // Employee payments
+    var seen = {};
+    lj("jp_employee_payments_v1", []).concat(lj("jp_hrm_payments_v1", [])).forEach(function(p){
+      if (!p) return;
+      var id = p.id || (p.date + "_" + p.amount + "_" + (p.empName || ""));
+      if (seen[id]) return;
+      seen[id] = true;
+      var a = Math.abs(Number(p.amount || p.paid || 0));
+      if (!a) return;
+      rows.push({
+        section: "Employee",
+        date: String(p.date || p.at || "").slice(0, 10),
+        amount: a,
+        paidBy: String(p.paidBy || "").trim(),
+        payee: String(p.empName || p.employeeName || p.name || "").trim(),
+        note: p.note || p.type || "Salary / payment",
+        photo: p.photo || ""
+      });
+    });
+
+    // Karigar transactions
+    try {
+      var v3 = (typeof v3Data !== "undefined" && v3Data) ? v3Data : lj("jp_v3_operations_v1", {});
+      var kmap = {};
+      (v3.karigars || []).forEach(function(k){ kmap[String(k.id)] = k.name || ""; });
+      (v3.karigarTransactions || []).forEach(function(tx){
+        var a = Math.abs(Number(tx.amount || tx.paid || 0));
+        if (!a) return;
+        var kname = tx.karigarName || kmap[String(tx.karigarId)] || "";
+        rows.push({
+          section: "Karigar",
+          date: String(tx.date || tx.at || "").slice(0, 10),
+          amount: a,
+          paidBy: String(tx.paidBy || "").trim(),
+          payee: String(kname).trim(),
+          note: tx.note || tx.type || "Karigar payment",
+          photo: tx.photo || ""
+        });
+      });
+      (v3.karigarJobs || []).forEach(function(job){
+        var paid = Number(job.paid || job.paidNow || 0);
+        if (!(paid > 0)) return;
+        var kname = job.karigarName || kmap[String(job.karigarId)] || "";
+        rows.push({
+          section: "Karigar",
+          date: String(job.date || job.createdAt || "").slice(0, 10),
+          amount: paid,
+          paidBy: String(job.paidBy || "").trim(),
+          payee: String(kname).trim(),
+          note: (job.work || job.details || "Job payment").toString().slice(0, 80),
+          photo: job.photo || ""
+        });
+      });
+    } catch(e){}
+
+    return rows;
+  }
+
+  function collectNames(){
+    var map = {};
+    function add(n){
+      n = String(n || "").trim();
+      if (!n) return;
+      // keep first casing
+      var k = n.toLowerCase();
+      if (!map[k]) map[k] = n;
+    }
+    collectAllPaymentRows().forEach(function(r){
+      add(r.paidBy);
+      add(r.payee);
+    });
+    lj("jp_person_directory_v1", []).forEach(function(p){
+      if (typeof p === "string") add(p);
+      else add(p && p.name);
+    });
+    try {
+      if (typeof customers !== "undefined") customers.forEach(function(c){ add(c.name); });
+      if (typeof suppliers !== "undefined") suppliers.forEach(function(s){ add(s.name); });
+    } catch(e){}
+    try {
+      var v3 = (typeof v3Data !== "undefined" && v3Data) ? v3Data : {};
+      (v3.karigars || []).forEach(function(k){ add(k.name); });
+    } catch(e){}
+    lj("jp_employees_v1", []).forEach(function(e){ add(e.name); });
+    return Object.keys(map).map(function(k){ return map[k]; }).sort(function(a,b){ return a.localeCompare(b); });
+  }
+
+  function fillSelect(){
+    var sel = $("univPersonSelect");
+    if (!sel) return;
+    var cur = sel.value;
+    var names = collectNames();
+    sel.innerHTML = '<option value="">— Select name —</option>' +
+      names.map(function(n){
+        return '<option value="' + escapeHtml(n) + '">' + escapeHtml(n) + "</option>";
+      }).join("");
+    if (cur) {
+      // restore case-insensitive
+      var found = names.find(function(n){ return sameName(n, cur); });
+      sel.value = found || cur;
+    }
+  }
+
+  window.renderUniversalPersonLedger = function(){
+    fillSelect();
+    var name = ($("univPersonSelect") && $("univPersonSelect").value) || "";
+    var role = ($("univPersonRole") && $("univPersonRole").value) || "both";
+    var host = $("univPersonLedgerFull");
+    var mini = $("univPersonLedger");
+
+    if (!name) {
+      if (host) host.innerHTML = '<div class="note">নাম সিলেক্ট করুন — Expense · Supplier · Employee · Karigar সব হিসাব একসাথে</div>';
+      if (mini) mini.style.display = "none";
+      return;
+    }
+
+    var all = collectAllPaymentRows();
+    var rows = all.filter(function(r){
+      var by = sameName(r.paidBy, name);
+      var to = sameName(r.payee, name);
+      if (role === "paidBy") return by;
+      if (role === "payee") return to;
+      return by || to;
+    }).sort(function(a,b){ return String(b.date).localeCompare(String(a.date)); });
+
+    var spent = 0, received = 0;
+    var secSpent = {}, secRecv = {};
+    rows.forEach(function(r){
+      var a = Number(r.amount || 0);
+      var sec = r.section || "Other";
+      if (sameName(r.paidBy, name)) {
+        spent += a;
+        secSpent[sec] = (secSpent[sec] || 0) + a;
+      }
+      if (sameName(r.payee, name)) {
+        received += a;
+        secRecv[sec] = (secRecv[sec] || 0) + a;
+      }
+    });
+    var net = received - spent;
+    var netColor = net > 0 ? "#248a3d" : (net < 0 ? "#d70015" : "inherit");
+
+    var sections = ["Expense", "Supplier", "Employee", "Karigar"];
+    var secHtml = sections.map(function(s){
+      var sp = secSpent[s] || 0;
+      var rc = secRecv[s] || 0;
+      if (!sp && !rc) return "";
+      return '<div style="display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--border-soft);font-size:12.5px">' +
+        "<span><b>" + s + "</b></span>" +
+        '<span><span style="color:#d70015">−' + money(sp) + '</span> · <span style="color:#248a3d">+' + money(rc) + "</span></span></div>";
+    }).join("");
+
+    var cards =
+      '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-bottom:12px">' +
+        '<div style="background:rgba(255,59,48,.12);border-radius:12px;padding:12px;text-align:center">' +
+          '<div style="font-weight:800;font-size:16px;color:#d70015">− ' + money(spent) + "</div>" +
+          '<div class="muted" style="font-size:11px">মোট দিয়েছে (Paid by)</div></div>' +
+        '<div style="background:rgba(52,199,89,.12);border-radius:12px;padding:12px;text-align:center">' +
+          '<div style="font-weight:800;font-size:16px;color:#248a3d">+ ' + money(received) + "</div>" +
+          '<div class="muted" style="font-size:11px">মোট পেয়েছে (Paid to)</div></div>' +
+        '<div style="background:rgba(0,113,227,.1);border-radius:12px;padding:12px;text-align:center">' +
+          '<div style="font-weight:800;font-size:16px;color:' + netColor + '">' +
+          (net >= 0 ? "+ " : "− ") + money(Math.abs(net)) + "</div>" +
+          '<div class="muted" style="font-size:11px">Net (পেয়েছে − দিয়েছে)</div></div>' +
+        '<div style="background:rgba(175,82,222,.1);border-radius:12px;padding:12px;text-align:center">' +
+          '<div style="font-weight:800;font-size:16px">' + rows.length + "</div>" +
+          '<div class="muted" style="font-size:11px">Entries</div></div>' +
+      "</div>";
+
+    var tableRows = rows.length ? rows.map(function(r, i){
+      var dir = "";
+      if (sameName(r.paidBy, name) && sameName(r.payee, name)) dir = "both";
+      else if (sameName(r.paidBy, name)) dir = "out";
+      else dir = "in";
+      var amtStyle = dir === "out" ? "color:#d70015" : (dir === "in" ? "color:#248a3d" : "");
+      var sign = dir === "out" ? "−" : (dir === "in" ? "+" : "");
+      var photo = r.photo
+        ? '<button type="button" class="ghost small" data-upi="' + i + '">📷</button>'
+        : "—";
+      return "<tr>" +
+        "<td>" + escapeHtml(r.date) + "</td>" +
+        '<td><span class="code-chip" style="font-size:11px">' + escapeHtml(r.section) + "</span></td>" +
+        "<td>" + escapeHtml(r.note) + "</td>" +
+        "<td>" + escapeHtml(r.paidBy || "—") + "</td>" +
+        "<td>" + escapeHtml(r.payee || "—") + "</td>" +
+        '<td class="num" style="font-weight:800;' + amtStyle + '">' + sign + money(r.amount) + "</td>" +
+        "<td>" + photo + "</td></tr>";
+    }).join("") : '<tr><td colspan="7" class="note" style="text-align:center">এই নামে কোনো পেমেন্ট নেই</td></tr>';
+
+    var html =
+      '<div style="font-size:16px;font-weight:800;margin-bottom:4px">👤 ' + escapeHtml(name) + "</div>" +
+      '<div class="note" style="margin-bottom:10px">Paid by = দিয়েছে (−) · Paid to = পেয়েছে (+) · সব সেকশন মিলিয়ে</div>' +
+      cards +
+      (secHtml ? '<div style="margin-bottom:12px;padding:10px 12px;border-radius:12px;background:var(--card-solid)"><div class="muted" style="font-weight:800;font-size:11px;margin-bottom:6px">SECTION BREAKDOWN</div>' + secHtml + "</div>" : "") +
+      '<div class="table-scroll" style="max-height:360px"><table><thead><tr>' +
+      "<th>Date</th><th>Section</th><th>Note</th><th>Paid by</th><th>Paid to</th><th>Amount</th><th>Photo</th>" +
+      "</tr></thead><tbody>" + tableRows + "</tbody></table></div>";
+
+    if (host) {
+      host.innerHTML = html;
+      host.querySelectorAll("button[data-upi]").forEach(function(btn){
+        btn.onclick = function(){
+          var i = Number(btn.getAttribute("data-upi"));
+          var r = rows[i];
+          if (r && r.photo && typeof openPaymentBillPhoto === "function") {
+            openPaymentBillPhoto(r.photo, name + " · " + r.section);
+          } else if (r && r.photo) {
+            window.open(r.photo, "_blank");
+          }
+        };
+      });
+    }
+
+    if (mini) {
+      mini.style.display = "block";
+      mini.innerHTML = '<div style="font-weight:800;margin-bottom:8px">👤 ' + escapeHtml(name) + "</div>" + cards;
+    }
+  };
+
+  // Keep select filled
+  window.refreshUniversalPersonNames = fillSelect;
+
+  // Hook expense tab
+  var _st = window.switchTab;
+  if (typeof _st === "function") {
+    window.switchTab = function(id){
+      var r = _st.apply(this, arguments);
+      if (id === "expenses") {
+        setTimeout(function(){
+          try {
+            fillSelect();
+            if ($("univPersonSelect") && $("univPersonSelect").value) renderUniversalPersonLedger();
+          } catch(e){}
+        }, 80);
+      }
+      return r;
+    };
+  }
+
+  setTimeout(fillSelect, 600);
+  setTimeout(fillSelect, 2000);
+  console.log("universal-person-ledger-fixed");
+})();
+</script>
+
+
+<script>
+(function(){
+  // FINAL openKarigarStudio — single source of truth
+  function showKarigarFinal(){
+    try {
+      document.querySelectorAll(".tab").forEach(function(tab){
+        tab.classList.toggle("active", tab.dataset.tab === "studio");
+      });
+      document.querySelectorAll(".mobile-drawer-link").forEach(function(link){
+        link.classList.toggle("active", link.dataset.tab === "studio");
+      });
+      document.querySelectorAll("section.card").forEach(function(section){
+        section.style.display = "none";
+      });
+      var studio = document.getElementById("studio");
+      if (studio) studio.style.display = "block";
+      if (typeof window.renderKarigarV3 === "function") window.renderKarigarV3();
+      else if (typeof window.renderKarigarV2 === "function") window.renderKarigarV2();
+      else if (typeof window.renderKarigarStudio === "function") window.renderKarigarStudio();
+    } catch(e){ console.warn(e); }
+  }
+  window.openKarigarStudio = showKarigarFinal;
+  window.openV3Studio = showKarigarFinal;
+
+  // Bind tab clicks once (final)
+  document.querySelectorAll('.tab[data-tab="studio"], .mobile-drawer-link[data-tab="studio"]').forEach(function(node){
+    node.onclick = function(e){
+      if (e) e.preventDefault();
+      showKarigarFinal();
+      if (node.classList.contains("mobile-drawer-link") && typeof closeMobileDrawer === "function") closeMobileDrawer();
+    };
+  });
+
+  console.log("final-singletons-ok");
+})();
+</script>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<script>
+(function(){
+  "use strict";
+
+  window.openExpensesTab = function(){
+    try {
+      // Hide all sections
+      var sections = document.querySelectorAll("section.card, section[id]");
+      for (var i = 0; i < sections.length; i++) {
+        sections[i].style.display = "none";
+      }
+      var sec = document.getElementById("expenses");
+      if (!sec) {
+        alert("Expenses page missing in HTML");
+        return;
+      }
+      sec.style.display = "block";
+      sec.style.visibility = "visible";
+      sec.hidden = false;
+      sec.removeAttribute("hidden");
+
+      // Active states
+      document.querySelectorAll(".tab, .mobile-drawer-link, .tab-sub, .tab-group-btn").forEach(function(el){
+        if (el.classList) el.classList.remove("active");
+      });
+      document.querySelectorAll('[data-tab="expenses"]').forEach(function(el){
+        el.classList.add("active");
+      });
+
+      // Render
+      setTimeout(function(){
+        try { if (typeof renderExpenseList === "function") renderExpenseList(); } catch(e){}
+        try { if (typeof refreshUniversalPersonNames === "function") refreshUniversalPersonNames(); } catch(e){}
+      }, 30);
+
+      try { if (typeof closeMobileDrawer === "function") closeMobileDrawer(); } catch(e){}
+      try { history.replaceState({ tab: "expenses" }, "", "#expenses"); } catch(e){}
+      window.scrollTo(0, 0);
+    } catch (err) {
+      console.error(err);
+      alert("Expenses open error: " + err.message);
+    }
+  };
+
+  // Direct binding helper
+  function bindExpensesEl(el){
+    if (!el || el._expBound) return;
+    el._expBound = true;
+    el.style.cursor = "pointer";
+    el.style.pointerEvents = "auto";
+    el.addEventListener("click", function(ev){
+      ev.preventDefault();
+      ev.stopPropagation();
+      window.openExpensesTab();
+    }, false);
+  }
+
+  function ensureDesktopTab(){
+    var bar = document.querySelector(".tabs");
+    if (!bar) return;
+
+    // Remove duplicate expense tabs then keep one real tab (not only group)
+    var existing = bar.querySelector('.tab[data-tab="expenses"]');
+    if (!existing) {
+      existing = document.createElement("div");
+      existing.className = "tab";
+      existing.setAttribute("data-tab", "expenses");
+      existing.innerHTML = '<span class="tab-icon">💸</span> Expenses';
+      bar.appendChild(existing);
+    }
+    existing.style.setProperty("display", "inline-flex", "important");
+    existing.style.visibility = "visible";
+    existing.hidden = false;
+    existing.dataset.locked = "0";
+    bindExpensesEl(existing);
+
+    // Place after billing if possible
+    var bill = bar.querySelector('.tab[data-tab="billing"]');
+    if (bill && bill.parentNode === bar) {
+      try { bar.insertBefore(existing, bill.nextSibling); } catch(e){}
+    }
+
+    // Also bind any group submenu item
+    document.querySelectorAll('[data-tab="expenses"], .tab-sub').forEach(function(el){
+      var tx = (el.textContent || "");
+      if (el.getAttribute("data-tab") === "expenses" || /Expenses/i.test(tx)) {
+        bindExpensesEl(el);
+      }
+    });
+  }
+
+  function ensureMobileLink(){
+    var drawer = document.getElementById("mobileDrawer");
+    if (!drawer) return;
+    var links = drawer.querySelector(".mobile-drawer-links") || drawer;
+    var exp = drawer.querySelector('[data-tab="expenses"]');
+    if (!exp) {
+      exp = document.createElement("div");
+      exp.className = "mobile-drawer-link";
+      exp.setAttribute("data-tab", "expenses");
+      exp.innerHTML = '<span class="tab-icon">💸</span> Expenses';
+      links.insertBefore(exp, links.firstChild);
+    } else {
+      // move to top of links container
+      try { links.insertBefore(exp, links.firstChild); } catch(e){}
+    }
+    exp.style.setProperty("display", "flex", "important");
+    bindExpensesEl(exp);
+  }
+
+  // Override navigation functions LAST
+  window.switchTab = function(tabId){
+    if (tabId === "expenses") { window.openExpensesTab(); return; }
+    try {
+      document.querySelectorAll("section.card").forEach(function(s){ s.style.display = "none"; });
+      var el = document.getElementById(tabId);
+      if (el) el.style.display = "block";
+      document.querySelectorAll(".tab").forEach(function(tb){
+        tb.classList.toggle("active", tb.getAttribute("data-tab") === tabId);
+      });
+      document.querySelectorAll(".mobile-drawer-link").forEach(function(tb){
+        tb.classList.toggle("active", tb.getAttribute("data-tab") === tabId);
+      });
+      // special cases
+      if (tabId === "studio" && typeof openKarigarStudio === "function") {
+        try { openKarigarStudio(); } catch(e){}
+      }
+      if (tabId === "dashboard" && typeof renderDashboard === "function") {
+        try { renderDashboard(); } catch(e){}
+      }
+    } catch(e){ console.warn(e); }
+  };
+
+  window.mobileDrawerNav = function(tabId){
+    window.switchTab(tabId);
+    try { if (typeof closeMobileDrawer === "function") closeMobileDrawer(); } catch(e){}
+  };
+
+  function boot(){
+    ensureDesktopTab();
+    ensureMobileLink();
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
+  else boot();
+  [100, 500, 1000, 2000, 4000].forEach(function(ms){ setTimeout(boot, ms); });
+
+  // Hash support
+  if (location.hash === "#expenses") setTimeout(function(){ window.openExpensesTab(); }, 600);
+
+  console.log("expenses-click-v2-ok");
 })();
 </script>
 
