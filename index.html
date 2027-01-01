@@ -12971,73 +12971,177 @@ body.split-on .tabs { opacity: 1 !important; pointer-events: auto !important; }
                 });
         }
 
-        window.rebuildItemsFromProducts = function() {
+        window.rebuildItemsFromProducts = function(skipConfirm) {
             if (!Array.isArray(products) || products.length === 0) {
                 showToast('No products found to rebuild items from.', 'err');
                 return;
             }
-            var map = {};
+            function round4(n) {
+                var v = Number(n);
+                return isFinite(v) ? Math.round(v * 10000) / 10000 : 0;
+            }
+            // Group by base key: category + name + size (case-insensitive)
+            var groups = {};
+            var groupOrder = [];
+            var rawTotal = 0;
             products.forEach(function(p) {
                 if (!p || !Array.isArray(p.variations)) return;
                 p.variations.forEach(function(v) {
                     if (!v || !Array.isArray(v.items)) return;
                     v.items.forEach(function(it) {
                         if (!it || !it.name) return;
-                        var cat = (it.category || 'General').trim();
+                        rawTotal++;
+                        var cat = String(it.category || 'General').trim() || 'General';
                         var name = String(it.name).trim();
                         var size = String(it.size || '').trim();
-                        var key = (cat + '|' + name + '|' + size).toLowerCase();
-                        if (!map[key]) {
-                            map[key] = {
+                        var baseKey = (cat + '|' + name + '|' + size).toLowerCase();
+                        var pp = round4(it.purchase_price || 0);
+                        var mk = round4(it.making || 0);
+                        var mg = round4(it.margin || 0);
+                        var mm = it.margin_mode === 'percent' ? 'percent' : 'fixed';
+                        var pr = round4(it.price || 0);
+                        var priceSig = [pr, pp, mk, mg, mm].join('|');
+                        if (!groups[baseKey]) {
+                            groups[baseKey] = {
                                 category: cat,
                                 name: name,
                                 size: size,
-                                stock: 0,
-                                purchase_price: Number(it.purchase_price || 0),
-                                making: Number(it.making || 0),
-                                margin: Number(it.margin || 0),
-                                margin_mode: it.margin_mode === 'percent' ? 'percent' : 'fixed',
-                                price: Number(it.price || 0)
+                                variantsMap: {},
+                                variants: []
                             };
+                            groupOrder.push(baseKey);
+                        }
+                        var g = groups[baseKey];
+                        if (!g.variantsMap[priceSig]) {
+                            var entry = {
+                                category: cat,
+                                baseName: name,
+                                name: name,
+                                size: size,
+                                stock: 0,
+                                purchase_price: pp,
+                                making: mk,
+                                margin: mg,
+                                margin_mode: mm,
+                                price: pr
+                            };
+                            g.variantsMap[priceSig] = entry;
+                            g.variants.push(entry);
                         }
                     });
                 });
             });
-            var found = Object.keys(map).map(function(k) { return map[k]; });
-            if (found.length === 0) {
+            // Build final list: keep exact name if 1 price; rename "Name 1", "Name 2", "Name 3" if 2+ distinct prices
+            var built = [];
+            var renamedGroups = [];
+            groupOrder.forEach(function(k) {
+                var g = groups[k];
+                if (g.variants.length === 1) {
+                    built.push(g.variants[0]);
+                } else {
+                    g.variants.sort(function(a, b) {
+                        if (a.price !== b.price) return a.price - b.price;
+                        if (a.purchase_price !== b.purchase_price) return a.purchase_price - b.purchase_price;
+                        return a.making - b.making;
+                    });
+                    var renamedNames = [];
+                    g.variants.forEach(function(v, idx) {
+                        v.name = g.name + ' ' + (idx + 1);
+                        renamedNames.push(v.name + ' (₹' + v.price + ')');
+                        built.push(v);
+                    });
+                    renamedGroups.push(g.category + ' · ' + g.name + (g.size ? ' [' + g.size + ']' : '') + ' → ' + renamedNames.join(', '));
+                }
+            });
+            if (built.length === 0) {
                 showToast('No raw items found inside your products.', 'err');
                 return;
             }
-            if (!confirm('Found ' + found.length + ' unique items inside your ' + products.length + ' products!\n\nIMPORTANT: If your PHONE still has items with exact stock counts, tap Cancel and press "Restore My Items to Cloud" on your phone first.\n\nRebuild these ' + found.length + ' items now (with stock set to 0)?')) return;
+            if (!skipConfirm && !confirm(
+                'Found ' + built.length + ' unique items (from ' + rawTotal + ' entries across ' + products.length + ' products).\n' +
+                (renamedGroups.length ? renamedGroups.length + ' item(s) had multiple prices and will be renamed 1, 2, 3.\n' : '') +
+                '\nA JSON safety backup will download automatically first.\n\nAdd all ' + built.length + ' items into Item DB & sync to Cloud now?'
+            )) return;
+
+            // Automatic safety backup download BEFORE changing items
+            try {
+                var backupDump = {
+                    exportedAt: new Date().toISOString(),
+                    businessCode: cloudBusinessCode || null,
+                    note: 'Auto-backup before rebuilding items from ' + products.length + ' products',
+                    items: items, products: products, company: company,
+                    customers: customers, suppliers: suppliers, purchases: purchases,
+                    sales: sales, custLedger: custLedger, supLedger: supLedger,
+                    settings: settings, globalCategories: globalCategories,
+                    productCategories: productCategories, plugins: plugins
+                };
+                var blob = new Blob([JSON.stringify(backupDump, null, 2)], { type: 'application/json' });
+                var a = document.createElement('a');
+                a.href = URL.createObjectURL(blob);
+                a.download = 'jewellery-' + (cloudBusinessCode || 'local') + '-backup-' + new Date().toISOString().slice(0, 10) + '.json';
+                document.body.appendChild(a);
+                a.click();
+                setTimeout(function() { try { a.remove(); } catch (e) {} }, 500);
+            } catch (e) { console.warn('Auto-backup warning:', e); }
+
+            // Add unique entries to items + maintain categories in globalCategories
             var existingKeys = {};
             items.forEach(function(it) {
                 if (!it || !it.name) return;
-                existingKeys[((it.category || 'General').trim() + '|' + String(it.name).trim() + '|' + String(it.size || '').trim()).toLowerCase()] = true;
+                existingKeys[((it.category || 'General').trim() + '|' + String(it.name).trim() + '|' + String(it.size || '').trim() + '|' + round4(it.price || 0)).toLowerCase()] = true;
             });
             var added = 0;
-            found.forEach(function(it) {
-                var key = (it.category + '|' + it.name + '|' + it.size).toLowerCase();
-                if (!existingKeys[key]) {
-                    items.push(it);
-                    existingKeys[key] = true;
+            built.forEach(function(it) {
+                var cleanItem = {
+                    category: it.category,
+                    name: it.name,
+                    size: it.size,
+                    stock: 0,
+                    purchase_price: it.purchase_price,
+                    making: it.making,
+                    margin: it.margin,
+                    margin_mode: it.margin_mode,
+                    price: it.price
+                };
+                var ek = (cleanItem.category + '|' + cleanItem.name + '|' + cleanItem.size + '|' + round4(cleanItem.price)).toLowerCase();
+                if (!existingKeys[ek]) {
+                    items.push(cleanItem);
+                    existingKeys[ek] = true;
                     added++;
                 }
-                if (Array.isArray(globalCategories) && it.category && globalCategories.indexOf(it.category) === -1) {
-                    globalCategories.push(it.category);
+                if (Array.isArray(globalCategories) && cleanItem.category && globalCategories.indexOf(cleanItem.category) === -1) {
+                    globalCategories.push(cleanItem.category);
                 }
             });
+            window._lastRebuildReport = {
+                productsScanned: products.length,
+                rawEntries: rawTotal,
+                uniqueBuilt: built.length,
+                added: added,
+                totalItemsNow: items.length,
+                categories: globalCategories.slice(),
+                renamedGroups: renamedGroups,
+                items: built.map(function(x) { return { category: x.category, name: x.name, size: x.size, price: x.price, purchase_price: x.purchase_price, making: x.making, margin: x.margin, margin_mode: x.margin_mode }; })
+            };
+            console.log('✅ Rebuild Report:', window._lastRebuildReport);
+
+            // Persist locally + update UI + force-sync to Cloud
+            window._cloudCoreLoadedCode = cloudBusinessCode;
+            window._cloudProductsLoadedCode = cloudBusinessCode;
             if (typeof saveAll === 'function') saveAll(false);
             if (typeof renderItemTable === 'function') renderItemTable();
             if (typeof renderItemsList === 'function') renderItemsList();
             if (typeof renderStockTable === 'function') renderStockTable();
             if (typeof populatePurchaseSelects === 'function') populatePurchaseSelects();
             if (typeof populateCategorySelects === 'function') populateCategorySelects();
+            if (typeof renderCategories === 'function') renderCategories();
+            if (typeof renderCategoryManager === 'function') renderCategoryManager();
             if (typeof renderDashboard === 'function') renderDashboard();
             if (typeof updateHeaderCloudPill === 'function' && cloudBusinessCode) {
                 updateHeaderCloudPill('synced', cloudBusinessCode + ' · ' + items.length + 'i / ' + products.length + 'p');
             }
-            if (typeof pushToCloudDebounced === 'function') pushToCloudDebounced(false);
-            showToast('✅ Rebuilt ' + added + ' items from ' + products.length + ' products!', 'ok', 4000);
+            if (typeof pushToCloudDebounced === 'function') pushToCloudDebounced(true);
+            showToast('✅ Backed up & added ' + added + ' items (' + renamedGroups.length + ' multi-price renamed 1,2,3)!', 'ok', 5000);
         };
 
         window.forcePullFromCloud = function() {
