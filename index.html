@@ -25,7 +25,7 @@
     </script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js">
     </script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/JsBarcode/3.11.5/JsBarcode.all.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jsbarcode/3.11.5/JsBarcode.all.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
@@ -6581,9 +6581,13 @@ body.split-on .tabs { opacity: 1 !important; pointer-events: auto !important; }
                     </div>
 
                     <div id="cloudBusinessSection" style="display:none;margin-top:14px;">
-                        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px;">
                             <span style="font-weight:700;font-size:13px;">🏢 Your Businesses</span>
-                            <button class="ghost small" onclick="cloudFindMyBusinesses()" title="Forgot your business code? Look up every business linked to this account.">🔍 Find my businesses</button>
+                            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                                <button class="ghost small" onclick="forcePullFromCloud()" title="Download latest data from Firestore now">⬇ Pull Cloud</button>
+                                <button class="ghost small" onclick="pushLocalDataToCloudForce()" title="Safely upload all local items & products to Firestore">⬆ Push Local</button>
+                                <button class="ghost small" onclick="cloudFindMyBusinesses()" title="Forgot your business code? Look up every business linked to this account.">🔍 Find</button>
+                            </div>
                         </div>
                         <div id="businessListWrap"></div>
                         <div id="cloudJoinForm" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center;">
@@ -8170,8 +8174,9 @@ body.split-on .tabs { opacity: 1 !important; pointer-events: auto !important; }
             var cat = ($('filterItemsListCat') ? $('filterItemsListCat').value : '');
             var filtered = items.filter(function(it) {
                 if (cat && it.category !== cat) return false;
-                if (q && !(it.name.toLowerCase().includes(q) || (it.category || '').toLowerCase().includes(q) || (it
-                        .size || '').toLowerCase().includes(q))) return false;
+                if (!it) return false;
+                if (q && !((it.name || '').toLowerCase().includes(q) || (it.category || '').toLowerCase().includes(q) || ((it
+                        .size || '') + '').toLowerCase().includes(q))) return false;
                 return true;
             });
             grid.innerHTML = '';
@@ -8429,8 +8434,9 @@ body.split-on .tabs { opacity: 1 !important; pointer-events: auto !important; }
             var threshold = parseInt(localStorage.getItem(KEY_LOW_STOCK) || '5', 10);
             var shown = 0;
             items.forEach(function(it, idx) {
+                if (!it) return;
                 if (filter && it.category !== filter) return;
-                if (q && !(it.name.toLowerCase().includes(q) || (it.category || '').toLowerCase().includes(q)))
+                if (q && !((it.name || '').toLowerCase().includes(q) || (it.category || '').toLowerCase().includes(q)))
                     return;
                 shown++;
                 var tr = document.createElement('tr');
@@ -12805,17 +12811,192 @@ body.split-on .tabs { opacity: 1 !important; pointer-events: auto !important; }
         }
         var _cloudApplyingRemote = false; // guard against feedback loop while applying a remote update
         var _cloudPushTimer = null;
+        var _cloudRemoteHoldTimer = null;
+        var _cloudClientId = (function() {
+            try {
+                var cid = sessionStorage.getItem('jp_client_id');
+                if (!cid) { cid = 'c_' + Math.random().toString(36).slice(2, 10) + '_' + Date.now(); sessionStorage.setItem('jp_client_id', cid); }
+                return cid;
+            } catch (e) { return 'c_' + Math.random().toString(36).slice(2, 10); }
+        })();
+        window._cloudCoreLoadedCode = null;
+        window._cloudProductsLoadedCode = null;
+        window._cloudLastItemsCount = null;
+        window._cloudHasAppliedCore = false;
+        window._cloudHasAppliedProducts = false;
+        window._lastPushedCoreTs = 0;
+        window._allowAcceptEmptyCloud = false;
+
+        function updateHeaderCloudPill(state, label) {
+            try {
+                var pill = document.getElementById('jpCloudPill');
+                if (!pill) {
+                    var host = document.querySelector('header .header-actions');
+                    if (!host) return;
+                    pill = document.createElement('button');
+                    pill.id = 'jpCloudPill';
+                    pill.type = 'button';
+                    pill.className = 'jp-cloud-pill';
+                    pill.title = 'Cloud Sync status — click to open Settings';
+                    pill.onclick = function() {
+                        if (typeof switchTab === 'function') switchTab('settings');
+                        setTimeout(function() {
+                            var el = document.getElementById('cloudSignedOutPanel') || document.getElementById('cloudProfileCard');
+                            if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        }, 180);
+                    };
+                    host.insertBefore(pill, host.firstChild);
+                }
+                pill.dataset.state = state || 'offline';
+                var dot = state === 'synced' ? '🟢' : state === 'syncing' ? '🟡' : state === 'error' ? '🔴' : '⚪';
+                pill.innerHTML = '<span class="jp-cp-dot">' + dot + '</span><span class="jp-cp-text">' + escapeHtml(label || 'Offline') + '</span>';
+            } catch (e) {}
+        }
+
+        function showCloudProtectBanner(localCount, cloudCount, code, pendingPayload) {
+            var existing = document.getElementById('jpCloudProtectBanner');
+            if (existing) existing.remove();
+            var banner = document.createElement('div');
+            banner.id = 'jpCloudProtectBanner';
+            banner.className = 'jp-protect-banner';
+            banner.innerHTML =
+                '<div class="jp-pb-icon">🛡️</div>' +
+                '<div class="jp-pb-body">' +
+                    '<div class="jp-pb-title">Cloud Sync Protection Active (' + escapeHtml(code || '') + ')</div>' +
+                    '<div class="jp-pb-msg">This device has <b>' + localCount + ' inventory items</b>, but Cloud currently has <b>' + cloudCount + ' items</b>. Your local items were <b>NOT deleted</b>. Choose what to do:</div>' +
+                    '<div class="jp-pb-actions">' +
+                        '<button type="button" class="jp-pb-btn-primary" id="jpPbRestoreBtn">☁️ Restore My ' + localCount + ' Items to Cloud</button>' +
+                        '<button type="button" class="jp-pb-btn-ghost" id="jpPbExportBtn">⬇ Export Safety Backup</button>' +
+                        '<button type="button" class="jp-pb-btn-danger" id="jpPbAcceptBtn">Use Cloud (' + cloudCount + ')</button>' +
+                    '</div>' +
+                '</div>';
+            var wrap = document.querySelector('.wrap') || document.body;
+            wrap.insertBefore(banner, wrap.firstChild);
+            var restoreBtn = document.getElementById('jpPbRestoreBtn');
+            if (restoreBtn) restoreBtn.onclick = function() {
+                banner.remove();
+                window.pushLocalDataToCloudForce();
+            };
+            var exportBtn = document.getElementById('jpPbExportBtn');
+            if (exportBtn) exportBtn.onclick = function() {
+                try {
+                    var dump = {
+                        exportedAt: new Date().toISOString(),
+                        businessCode: code,
+                        items: items, products: products, company: company,
+                        customers: customers, suppliers: suppliers, purchases: purchases,
+                        sales: sales, custLedger: custLedger, supLedger: supLedger,
+                        settings: settings, globalCategories: globalCategories,
+                        productCategories: productCategories, plugins: plugins
+                    };
+                    var blob = new Blob([JSON.stringify(dump, null, 2)], { type: 'application/json' });
+                    var a = document.createElement('a');
+                    a.href = URL.createObjectURL(blob);
+                    a.download = 'jewellery-safety-backup-' + new Date().toISOString().slice(0, 10) + '.json';
+                    a.click();
+                    showToast('✅ Safety backup downloaded', 'ok');
+                } catch (e) { showToast('Backup failed: ' + e.message, 'err'); }
+            };
+            var acceptBtn = document.getElementById('jpPbAcceptBtn');
+            if (acceptBtn) acceptBtn.onclick = function() {
+                if (!confirm('Replace your ' + localCount + ' local items with Cloud\'s ' + cloudCount + ' items? Please export a safety backup first!')) return;
+                banner.remove();
+                window._allowAcceptEmptyCloud = true;
+                try { applyCloudCorePayload(pendingPayload); } finally { window._allowAcceptEmptyCloud = false; }
+            };
+        }
+
+        function removeCloudProtectBanner() {
+            var b = document.getElementById('jpCloudProtectBanner');
+            if (b) b.remove();
+        }
+
+        function cloudAutoDiscoverBusiness(user) {
+            if (!cloudDb || !user) return Promise.resolve(null);
+            updateHeaderCloudPill('syncing', 'Finding business…');
+            return cloudDb.collection('businesses').where('memberUids', 'array-contains', user.uid).get()
+                .then(function(snap) {
+                    if (snap.empty) {
+                        updateHeaderCloudPill('error', 'No business');
+                        return null;
+                    }
+                    var saved = localStorage.getItem('jp_business_code');
+                    var chosen = null;
+                    snap.forEach(function(doc) {
+                        addJoinedBusinessCode(doc.id);
+                        setBusinessName(doc.id, (doc.data() && doc.data().name) || doc.id);
+                        if (saved && doc.id === saved) chosen = doc.id;
+                        if (!chosen) chosen = doc.id;
+                    });
+                    if (chosen) {
+                        cloudBusinessCode = chosen;
+                        localStorage.setItem('jp_business_code', chosen);
+                        renderBusinessList();
+                        startCloudListener(chosen);
+                    }
+                    return chosen;
+                }).catch(function(err) {
+                    console.warn('Auto-discover business failed:', err);
+                    updateHeaderCloudPill('error', 'Sync error');
+                    showCloudError('Could not load your businesses: ' + err.message);
+                    return null;
+                });
+        }
+
+        window.forcePullFromCloud = function() {
+            if (!cloudDb || !cloudAuth || !cloudAuth.currentUser || !cloudBusinessCode) {
+                showToast('Sign in and select a business first', 'err');
+                return;
+            }
+            updateHeaderCloudPill('syncing', 'Pulling…');
+            var bizRef = cloudDb.collection('businesses').doc(cloudBusinessCode);
+            Promise.all([
+                bizRef.collection('core').doc('data').get(),
+                bizRef.collection('products').get()
+            ]).then(function(res) {
+                var coreDoc = res[0], prodSnap = res[1];
+                window._cloudCoreLoadedCode = cloudBusinessCode;
+                window._cloudProductsLoadedCode = cloudBusinessCode;
+                if (coreDoc.exists) {
+                    window._lastPushedCoreTs = 0;
+                    applyCloudCorePayload(coreDoc.data(), true);
+                } else {
+                    showToast('Cloud core data is empty for ' + cloudBusinessCode, 'info');
+                }
+                if (prodSnap) {
+                    applyCloudProductsSnapshot(prodSnap, true);
+                }
+                updateHeaderCloudPill('synced', cloudBusinessCode + ' · ' + items.length + 'i / ' + products.length + 'p');
+                showToast('☁️ Pulled latest data from Cloud (' + items.length + ' items, ' + products.length + ' products)', 'ok');
+            }).catch(function(err) {
+                updateHeaderCloudPill('error', 'Pull failed');
+                showCloudError('Pull failed: ' + err.message);
+            });
+        };
+
+        window.pushLocalDataToCloudForce = function() {
+            if (!cloudDb || !cloudAuth || !cloudAuth.currentUser || !cloudBusinessCode) {
+                showToast('Sign in and select a business first', 'err');
+                return;
+            }
+            if (!confirm('Upload ALL local data (' + items.length + ' items, ' + products.length + ' products) to Cloud business ' + cloudBusinessCode + '?')) return;
+            window._cloudCoreLoadedCode = cloudBusinessCode;
+            window._cloudProductsLoadedCode = cloudBusinessCode;
+            removeCloudProtectBanner();
+            updateHeaderCloudPill('syncing', 'Uploading…');
+            pushToCloudDebounced(true);
+            showToast('☁️ Uploading ' + items.length + ' items & ' + products.length + ' products to Cloud…', 'ok');
+        };
 
         function cloudAvailable() {
             return typeof firebase !== 'undefined';
         }
 
         function initCloudSDK() {
-            if (!cloudAvailable()) return;
+            if (!cloudAvailable()) { updateHeaderCloudPill('offline', 'Offline'); return; }
             try {
                 firebaseConfig = loadFirebaseConfig();
                 if (cloudApp) {
-                    // already initialized — keep using existing app unless project changed
                     try {
                         cloudAuth = firebase.auth();
                         cloudDb = firebase.firestore();
@@ -12827,12 +13008,24 @@ body.split-on .tabs { opacity: 1 !important; pointer-events: auto !important; }
                 cloudDb = firebase.firestore();
                 cloudAuth.onAuthStateChanged(function(user) {
                     updateCloudStatusUI(user);
-                    if (user && cloudBusinessCode) startCloudListener(cloudBusinessCode);
-                    if (!user && cloudUnsub.length) { cloudUnsub.forEach(function(fn) { fn(); });
-                        cloudUnsub = []; }
+                    if (user) {
+                        var savedCode = cloudBusinessCode || localStorage.getItem('jp_business_code');
+                        if (savedCode) {
+                            cloudBusinessCode = savedCode;
+                            startCloudListener(savedCode);
+                        } else {
+                            cloudAutoDiscoverBusiness(user);
+                        }
+                    } else {
+                        if (cloudUnsub.length) { cloudUnsub.forEach(function(fn) { fn(); }); cloudUnsub = []; }
+                        window._cloudCoreLoadedCode = null;
+                        window._cloudProductsLoadedCode = null;
+                        updateHeaderCloudPill('offline', 'Sign in');
+                    }
                 });
             } catch (e) {
                 console.warn('Cloud sync unavailable:', e);
+                updateHeaderCloudPill('error', 'SDK error');
             }
         }
 
@@ -12893,12 +13086,22 @@ body.split-on .tabs { opacity: 1 !important; pointer-events: auto !important; }
             var email = $('cloudEmail').value.trim(),
                 pass = $('cloudPassword').value;
             if (!email || !pass) { showToast('Enter your email and password', 'err'); return; }
-            cloudAuth.signInWithEmailAndPassword(email, pass).then(function() {
-                showToast('☁️ Signed in', 'ok');
+            updateHeaderCloudPill('syncing', 'Signing in…');
+            cloudAuth.signInWithEmailAndPassword(email, pass).then(function(cred) {
+                showToast('☁️ Signed in — syncing your business…', 'ok');
                 var savedCode = localStorage.getItem('jp_business_code');
-                if (savedCode) { cloudBusinessCode = savedCode;
-                    startCloudListener(savedCode); } else { showToast('Enter the Business Code your admin shared with you, then tap "Join".', 'info'); }
-            }).catch(function(err) { showCloudError('Login failed: ' + err.message); });
+                if (savedCode) {
+                    cloudBusinessCode = savedCode;
+                    startCloudListener(savedCode);
+                } else {
+                    cloudAutoDiscoverBusiness(cred.user).then(function(found) {
+                        if (!found) showToast('Enter the Business Code your admin shared with you, then tap "Join".', 'info');
+                    });
+                }
+            }).catch(function(err) {
+                updateHeaderCloudPill('error', 'Login failed');
+                showCloudError('Login failed: ' + err.message);
+            });
         }
 
         function cloudJoinBusiness() {
@@ -12912,11 +13115,15 @@ body.split-on .tabs { opacity: 1 !important; pointer-events: auto !important; }
                 localStorage.setItem('jp_business_code', code);
                 addJoinedBusinessCode(code);
                 setBusinessName(code, (doc.data() && doc.data().name) || code);
-                bizRef.update({
-                    members: firebase.firestore.FieldValue.arrayUnion({ uid: cloudAuth.currentUser.uid, email:
-                        cloudAuth.currentUser.email, role: 'staff' }),
-                    memberUids: firebase.firestore.FieldValue.arrayUnion(cloudAuth.currentUser.uid)
-                }).catch(function() {});
+                var existingMembers = (doc.data() && Array.isArray(doc.data().members)) ? doc.data().members : [];
+                var alreadyMember = existingMembers.some(function(m) { return m && m.uid === cloudAuth.currentUser.uid; });
+                if (!alreadyMember) {
+                    bizRef.update({
+                        members: firebase.firestore.FieldValue.arrayUnion({ uid: cloudAuth.currentUser.uid, email:
+                            cloudAuth.currentUser.email, role: 'staff' }),
+                        memberUids: firebase.firestore.FieldValue.arrayUnion(cloudAuth.currentUser.uid)
+                    }).catch(function() {});
+                }
                 $('cloudBusinessCodeInput').value = '';
                 renderBusinessList();
                 startCloudListener(code);
@@ -12935,21 +13142,42 @@ body.split-on .tabs { opacity: 1 !important; pointer-events: auto !important; }
         }
 
         function startCloudListener(code) {
-            if (!cloudDb) return;
-            if (cloudUnsub) { cloudUnsub.forEach(function(fn) { fn(); }); }
+            if (!cloudDb || !code) return;
+            if (cloudUnsub && cloudUnsub.length) { cloudUnsub.forEach(function(fn) { fn(); }); }
             cloudUnsub = [];
+            window._cloudCoreLoadedCode = null;
+            window._cloudProductsLoadedCode = null;
+            _cloudSyncedProductIds = {};
+            updateHeaderCloudPill('syncing', 'Syncing ' + code + '…');
             // Listen to the small 'core' document (everything except products)
             cloudUnsub.push(cloudDb.collection('businesses').doc(code).collection('core').doc('data')
                 .onSnapshot(function(doc) {
-                    if (!doc.exists) return;
-                    applyCloudCorePayload(doc.data());
-                }, function(err) { console.warn('Cloud core listener error:', err); }));
+                    window._cloudCoreLoadedCode = code;
+                    if (!doc.exists) {
+                        window._cloudLastItemsCount = 0;
+                        updateHeaderCloudPill('synced', code + ' · ' + items.length + 'i / ' + products.length + 'p');
+                        if (items.length > 0) {
+                            showCloudProtectBanner(items.length, 0, code, { items: [] });
+                        }
+                        return;
+                    }
+                    applyCloudCorePayload(doc.data(), false);
+                }, function(err) {
+                    console.warn('Cloud core listener error:', err);
+                    updateHeaderCloudPill('error', 'Sync error');
+                    showCloudError('Cloud sync (core) error: ' + err.message + (err.code === 'permission-denied' ? ' — check Firestore Security Rules.' : ''));
+                }));
             // Listen to the products subcollection (one document per product, so photos never hit the 1MB limit)
             cloudUnsub.push(cloudDb.collection('businesses').doc(code).collection('products')
                 .onSnapshot(function(snap) {
-                    applyCloudProductsSnapshot(snap);
-                }, function(err) { console.warn('Cloud products listener error:', err); }));
-            loadMyProfile(); // also refreshes _myMemberCache, which hasPermission() relies on
+                    window._cloudProductsLoadedCode = code;
+                    applyCloudProductsSnapshot(snap, false);
+                }, function(err) {
+                    console.warn('Cloud products listener error:', err);
+                    updateHeaderCloudPill('error', 'Sync error');
+                    showCloudError('Cloud sync (products) error: ' + err.message);
+                }));
+            loadMyProfile();
         }
 
         function buildCloudCorePayload() {
@@ -12957,7 +13185,9 @@ body.split-on .tabs { opacity: 1 !important; pointer-events: auto !important; }
                 items: items, company: company, customers: customers, suppliers: suppliers,
                 purchases: purchases, sales: sales, custLedger: custLedger, supLedger: supLedger, settings: settings,
                 globalCategories: globalCategories, productCategories: productCategories, plugins: plugins,
-                v3Data: (typeof v3Data !== 'undefined' ? v3Data : null), updatedAt: Date.now()
+                v3Data: (typeof v3Data !== 'undefined' ? v3Data : null),
+                updatedAt: Date.now(),
+                updatedByClient: _cloudClientId
             };
         }
 
@@ -12966,102 +13196,178 @@ body.split-on .tabs { opacity: 1 !important; pointer-events: auto !important; }
             if (Array.isArray(newItems)) { for (var i = 0; i < newItems.length; i++) arr.push(newItems[i]); }
         }
 
-        function applyCloudCorePayload(payload) {
+        function applyCloudCorePayload(payload, forceRefresh) {
             if (!payload) return;
-            if (payload.updatedAt && payload.updatedAt <= (window._lastCloudCoreApplied || 0)) return;
+            // Ignore our own echo push
+            if (!forceRefresh && payload.updatedByClient === _cloudClientId && payload.updatedAt === window._lastPushedCoreTs) return;
+            var remoteItemsCount = Array.isArray(payload.items) ? payload.items.length : 0;
+            window._cloudLastItemsCount = remoteItemsCount;
+
+            // CRITICAL PROTECTION: Never silently wipe non-empty local items with empty cloud items!
+            if (Array.isArray(payload.items) && remoteItemsCount === 0 && items.length > 0 && !window._allowAcceptEmptyCloud) {
+                console.warn('🛡️ Blocked empty cloud items overwrite! Local has ' + items.length + ' items, cloud has 0.');
+                showCloudProtectBanner(items.length, 0, cloudBusinessCode, payload);
+                updateHeaderCloudPill('error', 'Protect · ' + items.length + 'i');
+                return;
+            }
+            if (remoteItemsCount > 0) removeCloudProtectBanner();
+
             window._lastCloudCoreApplied = payload.updatedAt || Date.now();
+            window._cloudHasAppliedCore = true;
             _cloudApplyingRemote = true;
+            clearTimeout(_cloudRemoteHoldTimer);
             try {
-                if (payload.items) replaceArrayContents(items, payload.items);
-                if (payload.company) Object.assign(company, payload.company);
-                if (payload.customers) replaceArrayContents(customers, payload.customers);
-                if (payload.suppliers) replaceArrayContents(suppliers, payload.suppliers);
-                if (payload.purchases) replaceArrayContents(purchases, payload.purchases);
-                if (payload.sales) replaceArrayContents(sales, payload.sales);
-                if (payload.custLedger) replaceArrayContents(custLedger, payload.custLedger);
-                if (payload.supLedger) replaceArrayContents(supLedger, payload.supLedger);
-                if (payload.globalCategories) replaceArrayContents(globalCategories, payload.globalCategories);
-                if (payload.productCategories) replaceArrayContents(productCategories, payload.productCategories);
-                if (payload.plugins) replaceArrayContents(plugins, payload.plugins);
-                if (payload.v3Data && typeof v3Data !== 'undefined') { v3Data.karigars = payload.v3Data.karigars ||
-                    v3Data.karigars;
-                    v3Data.karigarJobs = payload.v3Data.karigarJobs || v3Data.karigarJobs; }
-                saveAll(true);
-                renderDashboard();
-                renderItemsList();
-                renderItemTable();
-                renderStockTable();
+                if (Array.isArray(payload.items)) replaceArrayContents(items, payload.items);
+                if (payload.company && typeof payload.company === 'object') Object.assign(company, payload.company);
+                if (Array.isArray(payload.customers)) replaceArrayContents(customers, payload.customers);
+                if (Array.isArray(payload.suppliers)) replaceArrayContents(suppliers, payload.suppliers);
+                if (Array.isArray(payload.purchases)) replaceArrayContents(purchases, payload.purchases);
+                if (Array.isArray(payload.sales)) replaceArrayContents(sales, payload.sales);
+                if (Array.isArray(payload.custLedger)) replaceArrayContents(custLedger, payload.custLedger);
+                if (Array.isArray(payload.supLedger)) replaceArrayContents(supLedger, payload.supLedger);
+                if (Array.isArray(payload.globalCategories)) replaceArrayContents(globalCategories, payload.globalCategories);
+                if (Array.isArray(payload.productCategories)) replaceArrayContents(productCategories, payload.productCategories);
+                if (Array.isArray(payload.plugins)) replaceArrayContents(plugins, payload.plugins);
+                if (payload.v3Data && typeof v3Data !== 'undefined') {
+                    if (payload.v3Data.karigars) v3Data.karigars = payload.v3Data.karigars;
+                    if (payload.v3Data.karigarJobs) v3Data.karigarJobs = payload.v3Data.karigarJobs;
+                    if (payload.v3Data.karigarTransactions) v3Data.karigarTransactions = payload.v3Data.karigarTransactions;
+                }
+                if (typeof saveAll === 'function') saveAll(true);
+                if (typeof renderDashboard === 'function') renderDashboard();
+                if (typeof renderItemsList === 'function') renderItemsList();
+                if (typeof renderItemTable === 'function') renderItemTable();
+                if (typeof renderStockTable === 'function') renderStockTable();
+                if (typeof populatePurchaseSelects === 'function') populatePurchaseSelects();
+                if (typeof populateItemSelect === 'function') populateItemSelect();
+                if (typeof renderCustomerLedger === 'function') renderCustomerLedger();
+                if (typeof renderSupplierLedger === 'function') renderSupplierLedger();
                 if (typeof renderKarigarV3 === 'function') renderKarigarV3();
-                showToast('☁️ Synced from another device', 'info');
+                updateHeaderCloudPill('synced', (cloudBusinessCode || '') + ' · ' + items.length + 'i / ' + products.length + 'p');
+                if (!forceRefresh && window._cloudFirstCoreToastShown) {
+                    showToast('☁️ Synced from cloud (' + items.length + ' items)', 'info');
+                }
+                window._cloudFirstCoreToastShown = true;
             } catch (e) {
                 console.warn('Failed applying cloud core payload:', e);
             }
-            _cloudApplyingRemote = false;
+            // Hold guard slightly past any async debounce fired by saveAll/localStorage interceptors
+            _cloudRemoteHoldTimer = setTimeout(function() { _cloudApplyingRemote = false; }, 1800);
         }
 
-        function applyCloudProductsSnapshot(snap) {
+        function applyCloudProductsSnapshot(snap, fullReplace) {
+            if (!snap) return;
             _cloudApplyingRemote = true;
+            clearTimeout(_cloudRemoteHoldTimer);
             try {
-                snap.docChanges().forEach(function(change) {
-                    var id = parseInt(change.doc.id, 10);
-                    var idx = products.findIndex(function(p) { return p.id === id; });
-                    if (change.type === 'removed') {
-                        if (idx >= 0) products.splice(idx, 1);
-                    } else {
-                        var data = change.doc.data();
-                        data.id = id;
-                        if (idx >= 0) products[idx] = data; else products.push(data);
-                    }
-                });
-                saveAll(true);
-                renderProductGrid();
-                renderDashboard();
+                if (fullReplace) {
+                    var fresh = [];
+                    snap.forEach(function(doc) {
+                        var data = doc.data() || {};
+                        var rawId = doc.id;
+                        var numId = /^d+$/.test(rawId) ? parseInt(rawId, 10) : rawId;
+                        data.id = numId;
+                        fresh.push(data);
+                        _cloudSyncedProductIds[String(rawId)] = true;
+                    });
+                    if (fresh.length > 0 || products.length === 0) replaceArrayContents(products, fresh);
+                } else {
+                    snap.docChanges().forEach(function(change) {
+                        var rawId = change.doc.id;
+                        var id = /^d+$/.test(rawId) ? parseInt(rawId, 10) : rawId;
+                        var idx = products.findIndex(function(p) { return String(p.id) === String(id); });
+                        if (change.type === 'removed') {
+                            if (idx >= 0) products.splice(idx, 1);
+                            delete _cloudSyncedProductIds[String(rawId)];
+                        } else {
+                            var data = change.doc.data() || {};
+                            data.id = id;
+                            if (idx >= 0) products[idx] = data; else products.push(data);
+                            _cloudSyncedProductIds[String(rawId)] = true;
+                        }
+                    });
+                }
+                window._cloudHasAppliedProducts = true;
+                if (typeof saveAll === 'function') saveAll(true);
+                if (typeof renderProductGrid === 'function') renderProductGrid();
+                if (typeof renderDashboard === 'function') renderDashboard();
+                updateHeaderCloudPill('synced', (cloudBusinessCode || '') + ' · ' + items.length + 'i / ' + products.length + 'p');
             } catch (e) {
                 console.warn('Failed applying cloud products snapshot:', e);
             }
-            _cloudApplyingRemote = false;
+            _cloudRemoteHoldTimer = setTimeout(function() { _cloudApplyingRemote = false; }, 1800);
         }
 
-        var _cloudSyncedProductIds = {}; // tracks what we've already pushed, to detect local deletions
-        function pushToCloudDebounced() {
-            if (!cloudAuth || !cloudAuth.currentUser || !cloudBusinessCode || !cloudDb || _cloudApplyingRemote) return;
+        var _cloudSyncedProductIds = {}; // tracks what we've already synced from cloud, to detect local deletions
+        function pushToCloudDebounced(force) {
+            if (!cloudAuth || !cloudAuth.currentUser || !cloudBusinessCode || !cloudDb) return;
+            if (!force && _cloudApplyingRemote) return;
+            // SAFETY GUARD 1: Wait until initial cloud snapshot has finished loading before pushing!
+            if (!force && (window._cloudCoreLoadedCode !== cloudBusinessCode || window._cloudProductsLoadedCode !== cloudBusinessCode)) {
+                console.log('🛡️ Skipped auto-push: waiting for initial cloud snapshot for ' + cloudBusinessCode);
+                return;
+            }
+            // SAFETY GUARD 2: Never silently overwrite non-empty cloud items with empty items!
+            if (!force && items.length === 0 && (window._cloudLastItemsCount || 0) > 0) {
+                console.warn('🛡️ Blocked auto-push: local items are empty while cloud has ' + window._cloudLastItemsCount + ' items.');
+                updateHeaderCloudPill('error', 'Sync paused');
+                return;
+            }
             clearTimeout(_cloudPushTimer);
             _cloudPushTimer = setTimeout(function() {
+                if (!force && _cloudApplyingRemote) return;
                 try {
+                    updateHeaderCloudPill('syncing', 'Saving…');
                     var bizRef = cloudDb.collection('businesses').doc(cloudBusinessCode);
-                    // Core data (small, text-only) — always safe from the size limit
                     var corePayload = buildCloudCorePayload();
+                    var jsonLen = 0;
+                    try { jsonLen = JSON.stringify(corePayload).length; } catch (e) {}
+                    if (jsonLen > 950 * 1024) {
+                        showCloudError('Core data is too large (' + Math.round(jsonLen / 1024) + 'KB / 1024KB Firestore limit). Please trim old logs/extras so cloud sync keeps working.');
+                        updateHeaderCloudPill('error', 'Data >1MB');
+                        return;
+                    }
+                    window._lastPushedCoreTs = corePayload.updatedAt;
                     window._lastCloudCoreApplied = corePayload.updatedAt;
-                    bizRef.collection('core').doc('data').set(corePayload).catch(function(err) {
+                    window._cloudLastItemsCount = items.length;
+                    var corePromise = bizRef.collection('core').doc('data').set(corePayload).catch(function(err) {
                         console.warn('Cloud core push failed:', err);
+                        updateHeaderCloudPill('error', 'Push failed');
                         showCloudError('Sync failed: ' + err.message);
                     });
-                    // Products — one document each, batched, so a large photo on one product
-                    // never blocks or breaks the sync of everything else.
+                    // Products — one document each, batched
                     var batch = cloudDb.batch();
                     var currentIds = {};
                     products.forEach(function(p) {
-                        currentIds[p.id] = true;
-                        var docRef = bizRef.collection('products').doc(String(p.id));
-                        batch.set(docRef, p);
+                        if (!p || p.id == null) return;
+                        var key = String(p.id);
+                        currentIds[key] = true;
+                        batch.set(bizRef.collection('products').doc(key), p);
                     });
-                    // Remove products that were deleted locally since the last push
-                    Object.keys(_cloudSyncedProductIds).forEach(function(id) {
-                        if (!currentIds[id]) batch.delete(bizRef.collection('products').doc(String(id)));
-                    });
+                    // Only delete remote products that were genuinely loaded and removed locally
+                    if (force || window._cloudHasAppliedProducts) {
+                        Object.keys(_cloudSyncedProductIds).forEach(function(id) {
+                            if (!currentIds[id]) batch.delete(bizRef.collection('products').doc(String(id)));
+                        });
+                    }
                     _cloudSyncedProductIds = currentIds;
-                    batch.commit().catch(function(err) {
+                    var prodPromise = batch.commit().catch(function(err) {
                         console.warn('Cloud products push failed:', err);
+                        updateHeaderCloudPill('error', 'Push failed');
                         if (String(err.message || '').indexOf('maximum allowed size') !== -1) {
                             showCloudError('One of your products has too many/too large photos to sync (over 1MB for that single product). Try using fewer or smaller photos for it.');
                         } else {
                             showCloudError('Sync failed: ' + err.message);
                         }
                     });
+                    Promise.all([corePromise, prodPromise]).then(function() {
+                        updateHeaderCloudPill('synced', cloudBusinessCode + ' · ' + items.length + 'i / ' + products.length + 'p');
+                    });
                 } catch (e) {
                     console.warn('Cloud push failed (non-fatal):', e);
+                    updateHeaderCloudPill('error', 'Sync error');
                 }
-            }, 1200); // debounce so rapid edits don't spam writes
+            }, force ? 120 : 1200);
         }
 
         function switchActiveBusiness(code) {
@@ -17038,6 +17344,12 @@ function saveV3Data() {
         window.JP_BACKEND_OK = false;
         function probeBackend() {
             if (typeof JP_API !== 'function') return;
+            if (!window.JP_FORCE_BACKEND_PROBE) {
+                window.JP_BACKEND_OK = false;
+                var elOff = document.getElementById('backendStatusLine');
+                if (elOff) elOff.textContent = '🟢 Local + Cloud mode — no backend needed';
+                return;
+            }
             var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
             var t = setTimeout(function() { if (ctrl) ctrl.abort(); }, 2500);
             fetch(JP_API('/api/health'), { signal: ctrl && ctrl.signal })
@@ -21909,8 +22221,10 @@ body.split-on #splitWorkspace { display: grid; }
     window.saveAll = function(silent) {
       var r = _s.apply(this, arguments);
       try {
-        if (typeof products !== 'undefined') localStorage.setItem('jp_products_v4', JSON.stringify(products));
-        if (typeof items !== 'undefined') localStorage.setItem('jp_items_v2', JSON.stringify(items));
+        if (!(window.safeSetItem && window.safeSetItem._idb)) {
+          if (typeof products !== 'undefined') localStorage.setItem('jp_products_v4', JSON.stringify(products));
+          if (typeof items !== 'undefined') localStorage.setItem('jp_items_v2', JSON.stringify(items));
+        }
       } catch(e){}
       return r;
     };
@@ -21930,50 +22244,25 @@ body.split-on #splitWorkspace { display: grid; }
 (function() {
   var ICON = document.querySelector('link[rel="icon"]') && document.querySelector('link[rel="icon"]').href;
 
-  // 1) Embedded Web App Manifest (no external manifest.json needed)
-  try {
-    var manifest = {
-      name: 'Jewellery Manager Pro',
-      short_name: 'Jewellery Pro',
-      description: 'Jewellery inventory, billing, karigar — offline app',
-      start_url: './',
-      scope: './',
-      display: 'standalone',
-      orientation: 'any',
-      background_color: '#1c1c1e',
-      theme_color: '#2563eb',
-      lang: 'bn',
-      icons: [
-        { src: ICON || '', sizes: '192x192', type: 'image/svg+xml', purpose: 'any maskable' },
-        { src: ICON || '', sizes: '512x512', type: 'image/svg+xml', purpose: 'any maskable' }
-      ]
-    };
-    var blob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
-    var url = URL.createObjectURL(blob);
-    var link = document.getElementById('jpManifestLink') || document.querySelector('link[rel="manifest"]');
-    if (link) link.href = url;
-  } catch (e) { console.warn('manifest', e); }
+  // 1) Keep repository manifest.json on http/https (only fallback when opened via file://)
+  if (location.protocol === 'file:') {
+    try {
+      var manifest = { name: 'Jewellery Manager Pro', short_name: 'Jewellery Pro', start_url: './', display: 'standalone' };
+      var blob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
+      var link = document.getElementById('jpManifestLink') || document.querySelector('link[rel="manifest"]');
+      if (link) link.href = URL.createObjectURL(blob);
+    } catch (e) {}
+  }
 
-  // 2) Embedded Service Worker (works on https / localhost, not file://)
+  // 2) Register real ./sw.js on https / localhost (blob SW URLs are blocked by browsers)
   function registerSW() {
     if (!('serviceWorker' in navigator)) return;
-    if (location.protocol === 'file:') return; // browser blocks SW on file://
-    var swCode = [
-      "const CACHE='jp-app-v1';",
-      "self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(['./']).catch(()=>{})).then(()=>self.skipWaiting()));});",
-      "self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));});",
-      "self.addEventListener('fetch',e=>{if(e.request.method!=='GET')return;e.respondWith(caches.match(e.request).then(r=>r||fetch(e.request).then(res=>{const copy=res.clone();caches.open(CACHE).then(c=>{try{c.put(e.request,copy);}catch(err){}});return res;}).catch(()=>caches.match('./'))));});"
-    ].join('');
-    try {
-      var swBlob = new Blob([swCode], { type: 'text/javascript' });
-      var swUrl = URL.createObjectURL(swBlob);
-      navigator.serviceWorker.register(swUrl).then(function(reg) {
-        console.log('SW registered', reg.scope);
-      }).catch(function(err) {
-        // blob SW may fail on some browsers — ignore
-        console.warn('SW register skip', err);
-      });
-    } catch (e) { console.warn(e); }
+    if (location.protocol === 'file:') return;
+    navigator.serviceWorker.register('./sw.js').then(function(reg) {
+      console.log('SW registered', reg.scope);
+    }).catch(function(err) {
+      console.warn('SW register skip', err);
+    });
   }
 
   // 3) Install prompt
@@ -22244,6 +22533,8 @@ body.split-on #splitWorkspace { display: grid; }
     }
     await apply('jp_products_v4', function(v) {
       if (typeof products !== 'undefined' && Array.isArray(v)) {
+        if (window._cloudHasAppliedProducts && products.length > 0) return;
+        if (v.length === 0 && products.length > 0) return;
         products.length = 0;
         v.forEach(function(p) { products.push(p); });
         window.products = products;
@@ -22251,6 +22542,8 @@ body.split-on #splitWorkspace { display: grid; }
     });
     await apply('jp_items_v2', function(v) {
       if (typeof items !== 'undefined' && Array.isArray(v)) {
+        if (window._cloudHasAppliedCore && items.length > 0) return;
+        if (v.length === 0 && items.length > 0) return;
         items.length = 0;
         v.forEach(function(it) { items.push(it); });
         window.items = items;
@@ -22388,7 +22681,10 @@ body.split-on #splitWorkspace { display: grid; }
     });
   }
 
+  var _idbBooted = false;
   async function boot() {
+    if (_idbBooted) return;
+    _idbBooted = true;
     try {
       await openDB();
       await migrateFromLocal();
@@ -22398,13 +22694,6 @@ body.split-on #splitWorkspace { display: grid; }
       refreshUI();
       showStorageBadge();
       console.log('✅ IndexedDB storage ready (large capacity)');
-      if (typeof showToast === 'function') {
-        // only first time
-        if (!sessionStorage.getItem('jp_idb_toast')) {
-          sessionStorage.setItem('jp_idb_toast', '1');
-          showToast('💾 Unlimited storage mode ON (IndexedDB)', 'ok');
-        }
-      }
     } catch (e) {
       console.warn('IDB boot failed, using localStorage', e);
     }
@@ -22412,7 +22701,6 @@ body.split-on #splitWorkspace { display: grid; }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();
-  setTimeout(boot, 800);
   setTimeout(hookSave, 1200);
   setTimeout(hookSafeSet, 1200);
 })();
@@ -28230,16 +28518,21 @@ body.split-on #splitWorkspace { display: grid; }
     } catch(e){}
   }
 
-  // Intercept localStorage writes for extra keys → cloud
+  // Intercept localStorage writes for extra keys → cloud (skip startup UI defaults & remote apply!)
+  var _startupGraceUntil = Date.now() + 5000;
   try {
     var _setItem = localStorage.setItem.bind(localStorage);
     localStorage.setItem = function(k, v){
       _setItem(k, v);
+      if (k === "jp_app_modules_v1") return; // UI toggle, never force a full core push on startup
+      if (Date.now() < _startupGraceUntil) return;
+      if (typeof _cloudApplyingRemote !== "undefined" && _cloudApplyingRemote) return;
       if (EXTRA_KEYS.indexOf(k) >= 0) {
         clearTimeout(window._extraCloudT);
         window._extraCloudT = setTimeout(function(){
+          if (typeof _cloudApplyingRemote !== "undefined" && _cloudApplyingRemote) return;
           try { if (typeof pushToCloudDebounced === "function") pushToCloudDebounced(); } catch(e){}
-        }, 800);
+        }, 1200);
       }
     };
   } catch(e){}
@@ -28266,7 +28559,9 @@ body.split-on #splitWorkspace { display: grid; }
     window.saveAll = function(silent){
       try { if (typeof saveV3Data === "function") saveV3Data(); } catch(e){}
       var r = _sa.apply(this, arguments);
-      try { if (typeof pushToCloudDebounced === "function") pushToCloudDebounced(); } catch(e){}
+      if (!silent && !(typeof _cloudApplyingRemote !== "undefined" && _cloudApplyingRemote)) {
+        try { if (typeof pushToCloudDebounced === "function") pushToCloudDebounced(); } catch(e){}
+      }
       return r;
     };
     window.saveAll._fullSave = true;
@@ -28276,7 +28571,7 @@ body.split-on #splitWorkspace { display: grid; }
   if (typeof _sv3 === "function" && !_sv3._cloud) {
     window.saveV3Data = function(){
       var r = _sv3.apply(this, arguments);
-      if (window.saveV3Data._cloud !== false) {
+      if (window.saveV3Data._cloud !== false && !(typeof _cloudApplyingRemote !== "undefined" && _cloudApplyingRemote)) {
         try { if (typeof pushToCloudDebounced === "function") pushToCloudDebounced(); } catch(e){}
       }
       return r;
@@ -28312,9 +28607,7 @@ body.split-on #splitWorkspace { display: grid; }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", forceKarigarTab);
   else forceKarigarTab();
 
-  setInterval(function(){
-    try { if (typeof pushToCloudDebounced === "function") pushToCloudDebounced(); } catch(e){}
-  }, 30000);
+  // Removed blind 30s auto-push interval (it overwrote Firestore core/data with empty local state!)
 
   console.log("full-data-firebase-karigar-aichat-ok");
 })();
@@ -28826,26 +29119,63 @@ body.split-on #splitWorkspace { display: grid; }
     bindExpensesEl(exp);
   }
 
-  // Override navigation functions LAST
+  // Override navigation functions LAST (renders every tab cleanly + smooth transition)
   window.switchTab = function(tabId){
     if (tabId === "expenses") { window.openExpensesTab(); return; }
     try {
       document.querySelectorAll("section.card").forEach(function(s){ s.style.display = "none"; });
       var el = document.getElementById(tabId);
-      if (el) el.style.display = "block";
+      if (el) {
+        el.style.display = "block";
+        el.classList.remove("jp-tab-enter");
+        void el.offsetWidth;
+        el.classList.add("jp-tab-enter");
+      }
       document.querySelectorAll(".tab").forEach(function(tb){
         tb.classList.toggle("active", tb.getAttribute("data-tab") === tabId);
       });
       document.querySelectorAll(".mobile-drawer-link").forEach(function(tb){
         tb.classList.toggle("active", tb.getAttribute("data-tab") === tabId);
       });
-      // special cases
-      if (tabId === "studio" && typeof openKarigarStudio === "function") {
+      document.querySelectorAll(".tab-group").forEach(function(g){
+        var hasAct = !!g.querySelector('[data-tab="' + tabId + '"]');
+        g.classList.toggle("has-active", hasAct);
+        g.classList.remove("open");
+      });
+      try { history.replaceState({ tab: tabId }, "", "#" + tabId); } catch(e){}
+      // Trigger tab-specific renderers so tabs never look stale or empty
+      if (tabId === "dashboard" && typeof renderDashboard === "function") { try { renderDashboard(); } catch(e){} }
+      else if (tabId === "itemdb" || tabId === "items") {
+        try { if (typeof renderItemTable === "function") renderItemTable(); } catch(e){}
+        try { if (typeof renderItemsList === "function") renderItemsList(); } catch(e){}
+        try { if (typeof populateCategorySelects === "function") populateCategorySelects(); } catch(e){}
+      } else if (tabId === "itemslist") {
+        try { if (typeof renderItemsList === "function") renderItemsList(); } catch(e){}
+        try { if (typeof populateCategorySelects === "function") populateCategorySelects(); } catch(e){}
+      } else if (tabId === "inventory") {
+        try { if (typeof renderStockTable === "function") renderStockTable(); } catch(e){}
+        try { if (typeof renderItemsList === "function") renderItemsList(); } catch(e){}
+        try { if (typeof populatePurchaseSelects === "function") populatePurchaseSelects(); } catch(e){}
+      } else if (tabId === "products") {
+        try { if (typeof renderProductGrid === "function") renderProductGrid(); } catch(e){}
+        try { if (typeof populateItemSelect === "function") populateItemSelect(); } catch(e){}
+      } else if (tabId === "billing") {
+        try { if (typeof populateCustomerSelect === "function") populateCustomerSelect(); } catch(e){}
+      } else if (tabId === "ledger" || tabId === "ledgers") {
+        try { if (typeof populateLedgerSelects === "function") populateLedgerSelects(); } catch(e){}
+        try { if (typeof renderCustomerLedger === "function") renderCustomerLedger(); } catch(e){}
+        try { if (typeof renderSupplierLedger === "function") renderSupplierLedger(); } catch(e){}
+      } else if (tabId === "reports") {
+        try { if (typeof initReportsDates === "function") initReportsDates(); } catch(e){}
+        try { if (typeof renderReportPreview === "function") renderReportPreview(); } catch(e){}
+      } else if (tabId === "studio" && typeof openKarigarStudio === "function") {
         try { openKarigarStudio(); } catch(e){}
+      } else if (tabId === "settings") {
+        try { if (typeof fillFbForm === "function") fillFbForm(); } catch(e){}
+        try { if (typeof renderBusinessList === "function") renderBusinessList(); } catch(e){}
+        try { if (typeof updateCloudStatusUI === "function" && typeof cloudAuth !== "undefined" && cloudAuth) updateCloudStatusUI(cloudAuth.currentUser); } catch(e){}
       }
-      if (tabId === "dashboard" && typeof renderDashboard === "function") {
-        try { renderDashboard(); } catch(e){}
-      }
+      try { window.scrollTo({ top: 0, behavior: "smooth" }); } catch(e) { window.scrollTo(0, 0); }
     } catch(e){ console.warn(e); }
   };
 
@@ -28868,6 +29198,261 @@ body.split-on #splitWorkspace { display: grid; }
   console.log("expenses-click-v2-ok");
 })();
 </script>
+
+
+<style id="jp-premium-polish-css">
+  /* ===== Luxury Jewellery Manager Pro — Smooth & Refined UI Polish ===== */
+  :root {
+    --jp-ease: cubic-bezier(0.22, 1, 0.36, 1);
+    --jp-glass-bg: rgba(255, 255, 255, 0.78);
+    --jp-glass-border: rgba(255, 255, 255, 0.55);
+  }
+  body.dark {
+    --jp-glass-bg: rgba(24, 24, 28, 0.78);
+    --jp-glass-border: rgba(255, 255, 255, 0.08);
+  }
+  html {
+    scroll-behavior: smooth;
+  }
+  body {
+    background-image:
+      radial-gradient(900px 500px at 8% -10%, rgba(var(--accent-rgb), 0.08), transparent 60%),
+      radial-gradient(700px 420px at 95% 0%, rgba(201, 162, 82, 0.07), transparent 55%);
+    background-attachment: fixed;
+  }
+  body.dark {
+    background-image:
+      radial-gradient(900px 500px at 8% -10%, rgba(var(--accent-rgb), 0.14), transparent 60%),
+      radial-gradient(700px 420px at 95% 0%, rgba(201, 162, 82, 0.10), transparent 55%);
+  }
+
+  /* Crisp sticky-feeling glass header */
+  header {
+    position: relative;
+    z-index: 90;
+    padding: 12px 16px;
+    border-radius: 20px;
+    background: var(--jp-glass-bg);
+    border: 1px solid var(--border-soft);
+    backdrop-filter: blur(18px) saturate(160%);
+    -webkit-backdrop-filter: blur(18px) saturate(160%);
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.06);
+    margin-bottom: 14px;
+    transition: box-shadow 0.25s var(--jp-ease), border-color 0.25s var(--jp-ease);
+  }
+  body.dark header {
+    box-shadow: 0 10px 32px rgba(0, 0, 0, 0.45);
+    border-color: var(--jp-glass-border);
+  }
+  header .logo {
+    box-shadow: 0 8px 20px rgba(var(--accent-rgb), 0.34), inset 0 1px 1px rgba(255, 255, 255, 0.45);
+    transition: transform 0.22s var(--jp-ease);
+  }
+  header .logo:hover {
+    transform: translateY(-1px) scale(1.03);
+  }
+
+  /* Live Cloud Sync Status Pill */
+  .jp-cloud-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    border: 1px solid var(--border);
+    background: var(--card-solid);
+    color: var(--text);
+    cursor: pointer;
+    white-space: nowrap;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+    transition: transform 0.18s var(--jp-ease), box-shadow 0.18s var(--jp-ease), border-color 0.18s var(--jp-ease);
+  }
+  .jp-cloud-pill:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.1);
+  }
+  .jp-cloud-pill[data-state="synced"] {
+    border-color: rgba(52, 199, 89, 0.35);
+    background: rgba(52, 199, 89, 0.09);
+  }
+  .jp-cloud-pill[data-state="syncing"] {
+    border-color: rgba(255, 149, 0, 0.4);
+    background: rgba(255, 149, 0, 0.1);
+  }
+  .jp-cloud-pill[data-state="error"] {
+    border-color: rgba(255, 59, 48, 0.45);
+    background: rgba(255, 59, 48, 0.1);
+  }
+  .jp-cloud-pill .jp-cp-dot { font-size: 10px; line-height: 1; }
+
+  /* Cloud Protection Banner */
+  .jp-protect-banner {
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+    padding: 16px 18px;
+    margin: 0 0 16px;
+    border-radius: 18px;
+    background: linear-gradient(135deg, rgba(255, 149, 0, 0.14), rgba(255, 59, 48, 0.08));
+    border: 1.5px solid rgba(255, 149, 0, 0.5);
+    box-shadow: 0 10px 30px rgba(255, 149, 0, 0.14);
+    animation: jpTabEnter 0.32s var(--jp-ease);
+  }
+  .jp-pb-icon { font-size: 26px; line-height: 1.1; flex: none; }
+  .jp-pb-body { flex: 1; min-width: 0; }
+  .jp-pb-title { font-weight: 800; font-size: 14.5px; margin-bottom: 4px; color: var(--text); }
+  .jp-pb-msg { font-size: 13px; color: var(--text); opacity: 0.9; line-height: 1.45; }
+  .jp-pb-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .jp-pb-btn-primary, .jp-pb-btn-ghost, .jp-pb-btn-danger {
+    border-radius: 11px; padding: 8px 14px; font-size: 12.5px; font-weight: 700; cursor: pointer;
+    border: 1px solid transparent; transition: transform 0.15s var(--jp-ease), box-shadow 0.15s var(--jp-ease);
+  }
+  .jp-pb-btn-primary {
+    background: var(--accent); color: var(--accent-on);
+    box-shadow: 0 4px 14px rgba(var(--accent-rgb), 0.32);
+  }
+  .jp-pb-btn-ghost {
+    background: var(--card-solid); color: var(--text); border-color: var(--border);
+  }
+  .jp-pb-btn-danger {
+    background: transparent; color: var(--danger); border-color: rgba(255, 59, 48, 0.35);
+  }
+  .jp-pb-btn-primary:hover, .jp-pb-btn-ghost:hover, .jp-pb-btn-danger:hover {
+    transform: translateY(-1px);
+  }
+
+  /* Smooth Tab Bar & Cards (keep z-index above section.card so dropdown menus never clip behind content!) */
+  .tabs {
+    position: relative;
+    z-index: 80;
+    overflow: visible;
+    background: var(--jp-glass-bg);
+    border: 1px solid var(--border-soft);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    box-shadow: var(--shadow-sm);
+    padding: 6px;
+    border-radius: 18px;
+  }
+  .tab-group { position: relative; z-index: 1; }
+  .tab-group.open { z-index: 500 !important; }
+  .tab-group-menu { z-index: 510 !important; }
+  @media (max-width: 700px) {
+    .tabs { overflow-x: auto; }
+  }
+  .tab {
+    transition: all 0.2s var(--jp-ease);
+  }
+  .tab:hover {
+    transform: translateY(-1px);
+  }
+  .tab.active {
+    background: var(--card-solid);
+    box-shadow: 0 3px 12px rgba(0, 0, 0, 0.09), 0 0 0 1px var(--border-soft);
+  }
+  body.dark .tab.active {
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.1);
+  }
+
+  /* Smooth section reveal */
+  @keyframes jpTabEnter {
+    from { opacity: 0; transform: translateY(8px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  section.card.jp-tab-enter {
+    animation: jpTabEnter 0.28s var(--jp-ease);
+  }
+  section.card {
+    position: relative;
+    z-index: 1;
+    border: 1px solid var(--border-soft);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.05);
+    transition: box-shadow 0.25s var(--jp-ease), border-color 0.25s var(--jp-ease);
+  }
+  /* Crisp dark-mode contrast for Dashboard KPI values */
+  body.dark .dash-stat .val {
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+  }
+  body.dark #dashboard #dAIRecommend {
+    color: #fde68a !important;
+  }
+  body.dark #dashboard .dash-stat[data-tone="indigo"] .val,
+  body.dark #dashboard #dLowStock {
+    color: #c7d2fe !important;
+  }
+  body.dark section.card {
+    box-shadow: 0 12px 34px rgba(0, 0, 0, 0.42);
+    border-color: var(--jp-glass-border);
+  }
+
+  /* Crisp aligned numbers everywhere */
+  .num, .stat-value, .dash-val, .kpi-value, td.num, .ic-meta span {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Elevated product & inventory cards */
+  .item-card, .prod-card, .product-card, .kpi-card, .stat-card {
+    transition: transform 0.22s var(--jp-ease), box-shadow 0.22s var(--jp-ease), border-color 0.22s var(--jp-ease);
+  }
+  .item-card:hover, .prod-card:hover, .product-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 12px 26px rgba(0, 0, 0, 0.1);
+    border-color: rgba(var(--accent-rgb), 0.35);
+  }
+
+  /* Smooth inputs, focus rings & tactile buttons */
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):focus,
+  select:focus,
+  textarea:focus {
+    outline: none;
+    border-color: var(--accent) !important;
+    box-shadow: 0 0 0 3.5px rgba(var(--accent-rgb), 0.16) !important;
+    transition: border-color 0.18s var(--jp-ease), box-shadow 0.18s var(--jp-ease);
+  }
+  button {
+    transition: transform 0.15s var(--jp-ease), background-color 0.18s var(--jp-ease), box-shadow 0.18s var(--jp-ease), opacity 0.18s ease;
+  }
+  button:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+
+  /* Refined table row hover */
+  table tbody tr {
+    transition: background-color 0.14s ease;
+  }
+  table tbody tr:hover {
+    background-color: rgba(var(--accent-rgb), 0.045);
+  }
+
+  /* Toast glass polish */
+  .toast {
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22);
+    border-radius: 14px;
+  }
+
+  @media (max-width: 700px) {
+    header {
+      padding: 10px 12px;
+      border-radius: 16px;
+    }
+    .jp-cloud-pill {
+      padding: 5px 9px;
+      font-size: 11px;
+    }
+    .jp-protect-banner {
+      padding: 12px 14px;
+      gap: 10px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    section.card.jp-tab-enter, .jp-protect-banner { animation: none !important; }
+    * { transition-duration: 0.01ms !important; }
+  }
+</style>
 
 </body>
 </html>
