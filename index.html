@@ -8181,7 +8181,24 @@ body.split-on .tabs { opacity: 1 !important; pointer-events: auto !important; }
             });
             grid.innerHTML = '';
             if (filtered.length === 0) {
-                if (empty) empty.style.display = 'block';
+                if (empty) {
+                    empty.style.display = 'block';
+                    if (items.length === 0 && products.length > 0) {
+                        empty.innerHTML =
+                            '<div class="glyph">📦</div>' +
+                            '<div style="font-weight:700;font-size:15px;margin-bottom:6px;">Inventory is empty (0 items) — but your ' + products.length + ' products are safe!</div>' +
+                            '<div class="muted" style="max-width:520px;margin:0 auto 14px;font-size:12.5px;line-height:1.5;">' +
+                                '<b>Best fix:</b> Open this site on your <b>phone</b> (where items still show) and tap <b>Restore My Items to Cloud</b>.<br>' +
+                                'Or rebuild the raw item list right now from your <b>' + products.length + ' products</b> (stock will start at 0).' +
+                            '</div>' +
+                            '<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">' +
+                                '<button type="button" class="small" onclick="forcePullFromCloud()">☁️ Pull from Cloud</button>' +
+                                '<button type="button" class="ghost small" onclick="rebuildItemsFromProducts()">🔧 Rebuild Items from ' + products.length + ' Products</button>' +
+                            '</div>';
+                    } else {
+                        empty.innerHTML = '<div class="glyph">📦</div><div>No items found. Add some in Item DB.</div>';
+                    }
+                }
                 if (count) count.textContent = '0 items';
                 return;
             }
@@ -8457,8 +8474,19 @@ body.split-on .tabs { opacity: 1 !important; pointer-events: auto !important; }
             });
             if (shown === 0) {
                 var tr = document.createElement('tr');
-                tr.innerHTML =
-                    '<td colspan="9" class="note" style="text-align:center;padding:18px">No items match.</td>';
+                if (items.length === 0 && products.length > 0) {
+                    tr.innerHTML =
+                        '<td colspan="9" class="note" style="text-align:center;padding:22px">' +
+                        '<div style="font-weight:700;margin-bottom:6px;">Item DB is empty (0 items) — your ' + products.length + ' products are safe!</div>' +
+                        '<div class="muted" style="font-size:12px;margin-bottom:12px;">Restore from your phone first for exact stock counts, or rebuild items from products (stock starts at 0).</div>' +
+                        '<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">' +
+                        '<button type="button" class="small" onclick="forcePullFromCloud()">☁️ Pull from Cloud</button>' +
+                        '<button type="button" class="ghost small" onclick="rebuildItemsFromProducts()">🔧 Rebuild Items from ' + products.length + ' Products</button>' +
+                        '</div></td>';
+                } else {
+                    tr.innerHTML =
+                        '<td colspan="9" class="note" style="text-align:center;padding:18px">No items match.</td>';
+                }
                 tbody.appendChild(tr);
             }
             renderCategories();
@@ -12943,6 +12971,75 @@ body.split-on .tabs { opacity: 1 !important; pointer-events: auto !important; }
                 });
         }
 
+        window.rebuildItemsFromProducts = function() {
+            if (!Array.isArray(products) || products.length === 0) {
+                showToast('No products found to rebuild items from.', 'err');
+                return;
+            }
+            var map = {};
+            products.forEach(function(p) {
+                if (!p || !Array.isArray(p.variations)) return;
+                p.variations.forEach(function(v) {
+                    if (!v || !Array.isArray(v.items)) return;
+                    v.items.forEach(function(it) {
+                        if (!it || !it.name) return;
+                        var cat = (it.category || 'General').trim();
+                        var name = String(it.name).trim();
+                        var size = String(it.size || '').trim();
+                        var key = (cat + '|' + name + '|' + size).toLowerCase();
+                        if (!map[key]) {
+                            map[key] = {
+                                category: cat,
+                                name: name,
+                                size: size,
+                                stock: 0,
+                                purchase_price: Number(it.purchase_price || 0),
+                                making: Number(it.making || 0),
+                                margin: Number(it.margin || 0),
+                                margin_mode: it.margin_mode === 'percent' ? 'percent' : 'fixed',
+                                price: Number(it.price || 0)
+                            };
+                        }
+                    });
+                });
+            });
+            var found = Object.keys(map).map(function(k) { return map[k]; });
+            if (found.length === 0) {
+                showToast('No raw items found inside your products.', 'err');
+                return;
+            }
+            if (!confirm('Found ' + found.length + ' unique items inside your ' + products.length + ' products!\n\nIMPORTANT: If your PHONE still has items with exact stock counts, tap Cancel and press "Restore My Items to Cloud" on your phone first.\n\nRebuild these ' + found.length + ' items now (with stock set to 0)?')) return;
+            var existingKeys = {};
+            items.forEach(function(it) {
+                if (!it || !it.name) return;
+                existingKeys[((it.category || 'General').trim() + '|' + String(it.name).trim() + '|' + String(it.size || '').trim()).toLowerCase()] = true;
+            });
+            var added = 0;
+            found.forEach(function(it) {
+                var key = (it.category + '|' + it.name + '|' + it.size).toLowerCase();
+                if (!existingKeys[key]) {
+                    items.push(it);
+                    existingKeys[key] = true;
+                    added++;
+                }
+                if (Array.isArray(globalCategories) && it.category && globalCategories.indexOf(it.category) === -1) {
+                    globalCategories.push(it.category);
+                }
+            });
+            if (typeof saveAll === 'function') saveAll(false);
+            if (typeof renderItemTable === 'function') renderItemTable();
+            if (typeof renderItemsList === 'function') renderItemsList();
+            if (typeof renderStockTable === 'function') renderStockTable();
+            if (typeof populatePurchaseSelects === 'function') populatePurchaseSelects();
+            if (typeof populateCategorySelects === 'function') populateCategorySelects();
+            if (typeof renderDashboard === 'function') renderDashboard();
+            if (typeof updateHeaderCloudPill === 'function' && cloudBusinessCode) {
+                updateHeaderCloudPill('synced', cloudBusinessCode + ' · ' + items.length + 'i / ' + products.length + 'p');
+            }
+            if (typeof pushToCloudDebounced === 'function') pushToCloudDebounced(false);
+            showToast('✅ Rebuilt ' + added + ' items from ' + products.length + ' products!', 'ok', 4000);
+        };
+
         window.forcePullFromCloud = function() {
             if (!cloudDb || !cloudAuth || !cloudAuth.currentUser || !cloudBusinessCode) {
                 showToast('Sign in and select a business first', 'err');
@@ -13291,6 +13388,10 @@ body.split-on .tabs { opacity: 1 !important; pointer-events: auto !important; }
                 if (typeof saveAll === 'function') saveAll(true);
                 if (typeof renderProductGrid === 'function') renderProductGrid();
                 if (typeof renderDashboard === 'function') renderDashboard();
+                if (items.length === 0 && products.length > 0) {
+                    if (typeof renderItemsList === 'function') renderItemsList();
+                    if (typeof renderItemTable === 'function') renderItemTable();
+                }
                 updateHeaderCloudPill('synced', (cloudBusinessCode || '') + ' · ' + items.length + 'i / ' + products.length + 'p');
             } catch (e) {
                 console.warn('Failed applying cloud products snapshot:', e);
